@@ -1,3 +1,32 @@
+
+--==================================================
+-- WORLDFARM GITHUB
+--==================================================
+
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GitHub = {
+    Repository = "https://raw.githubusercontent.com/carlin747/WorldFarm/main/",
+    Client = "WorldFarmClient.lua",
+    Server = "WorldFarmServer.lua"
+}
+
+local ServerURL = GitHub.Repository .. GitHub.Server
+
+-- Endereço da versão do servidor no GitHub.
+-- O servidor precisa estar instalado em ServerScriptService.
+
+local Remotes = ReplicatedStorage:WaitForChild(
+    "WorldFarmRemotes"
+)
+
+local GetData = Remotes:WaitForChild("GetData")
+local Teleport = Remotes:WaitForChild("Teleport")
+
+print("[WorldFarm] Cliente conectado.")
+print("[WorldFarm] Servidor:", ServerURL)
+
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Fluent = require(
