@@ -1,3 +1,11 @@
+
+-- WorldFarmClient.lua
+-- Cliente principal do WorldFarm
+
+--==================================================
+-- FLUENT
+--==================================================
+
 local Fluent = loadstring(game:HttpGet(
     "https://github.com/dawid-scripts/Fluent/releases/latest/download/main.lua"
 ))()
@@ -11,57 +19,30 @@ local InterfaceManager = loadstring(game:HttpGet(
 ))()
 
 --==================================================
--- WORLDFARM GITHUB
+-- SERVICES
 --==================================================
-
-local HttpService = game:GetService("HttpService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local GitHub = {
-    Repository = "https://raw.githubusercontent.com/carlin747/WorldFarm/main/",
-    Client = "WorldFarmClient.lua",
-    Server = "WorldFarmServer.lua"
-}
-
-local ServerURL = GitHub.Repository .. GitHub.Server
-
--- Endereço da versão do servidor no GitHub.
--- O servidor precisa estar instalado em ServerScriptService.
-
-local Remotes = ReplicatedStorage:WaitForChild(
-    "WorldFarmRemotes"
-)
-
-local GetData = Remotes:WaitForChild("GetData")
-local Teleport = Remotes:WaitForChild("Teleport")
-
-print("[WorldFarm] Cliente conectado.")
-print("[WorldFarm] Servidor:", ServerURL)
-
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local Fluent = require(
-    ReplicatedStorage:WaitForChild("Fluent")
-)
-
-local Addons = ReplicatedStorage:WaitForChild("FluentAddons")
-
-local SaveManager = require(
-    Addons:WaitForChild("SaveManager")
-)
-
-local InterfaceManager = require(
-    Addons:WaitForChild("InterfaceManager")
-)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
 
-local Remotes = ReplicatedStorage:FindFirstChild("WorldFarmRemotes")
-local GetData = Remotes and Remotes:FindFirstChild("GetData")
-local Teleport = Remotes and Remotes:FindFirstChild("Teleport")
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+
+--==================================================
+-- REMOTES
+--==================================================
+
+local Remotes = ReplicatedStorage:WaitForChild("WorldFarmRemotes", 30)
+
+if not Remotes then
+    warn("[WorldFarm] WorldFarmRemotes não encontrado.")
+    return
+end
+
+local GetData = Remotes:WaitForChild("GetData")
+local Teleport = Remotes:WaitForChild("Teleport")
 
 --==================================================
 -- WINDOW
@@ -78,42 +59,65 @@ local Window = Fluent:CreateWindow({
 })
 
 local Tabs = {
-    Main = Window:AddTab({Title = "Main", Icon = "home"}),
-    Teleporte = Window:AddTab({Title = "Teleporte", Icon = "map-pin"}),
-    Farm = Window:AddTab({Title = "Farm", Icon = "swords"}),
-    Desempenho = Window:AddTab({Title = "Desempenho", Icon = "gauge"}),
-    Settings = Window:AddTab({Title = "Settings", Icon = "settings"})
+    Main = Window:AddTab({
+        Title = "Main",
+        Icon = "home"
+    }),
+
+    Teleporte = Window:AddTab({
+        Title = "Teleporte",
+        Icon = "map-pin"
+    }),
+
+    Farm = Window:AddTab({
+        Title = "Farm",
+        Icon = "swords"
+    }),
+
+    Desempenho = Window:AddTab({
+        Title = "Desempenho",
+        Icon = "gauge"
+    }),
+
+    Settings = Window:AddTab({
+        Title = "Settings",
+        Icon = "settings"
+    })
 }
 
 local Options = Fluent.Options
 
-Tabs.Main:AddParagraph({
-    Title = "World Farm",
-    Content = "Sistema de teleporte, NPCs, Bosses e ferramentas."
-})
+--==================================================
+-- DATA
+--==================================================
 
 local Data = {
-    NPCs = {},
     Islands = {},
+    NPCs = {},
     Bosses = {},
-    Tools = {}
+    Tools = {},
+    VFX = {},
+    ToolVFX = {}
 }
 
-local selected = {
+local Selected = {
     Island = nil,
     NPC = nil,
     Boss = nil,
     Tool = nil,
-    Mult = {}
+    Mult = {},
+    VFX = nil,
+    ToolVFX = nil
 }
 
-local active = {
+local Active = {
     Island = false,
     NPC = false,
     Boss = false,
-    Click = false,
-    Skill = false
+    Click = false
 }
+
+local Search = {}
 
 local function notify(title, content)
     Fluent:Notify({
@@ -124,89 +128,139 @@ local function notify(title, content)
 end
 
 --==================================================
--- DATA
+-- MAIN
 --==================================================
 
-local function refresh()
-    local ok, result = pcall(function()
+Tabs.Main:AddParagraph({
+    Title = "World Farm",
+    Content = "Sistema de teleporte, ferramentas e desempenho."
+})
+
+Tabs.Main:AddParagraph({
+    Title = "Informação",
+    Content = "Entre no portal do jogo antes de utilizar as funções de farm."
+})
+
+Tabs.Main:AddButton({
+    Title = "Atualizar dados",
+    Callback = function()
+        -- A função refresh será executada depois da sua definição.
+        task.spawn(function()
+            if _G.WorldFarmRefresh then
+                _G.WorldFarmRefresh()
+            end
+        end)
+    end
+})
+
+--==================================================
+-- DATA REFRESH
+--==================================================
+
+local function refresh(silent)
+    local success, result = pcall(function()
         return GetData:InvokeServer()
     end)
 
-    if not ok or type(result) ~= "table" then
-        notify("Erro", "Falha ao consultar o servidor.")
-        return
+    if not success or type(result) ~= "table" then
+        if not silent then
+            notify("Erro", "Não foi possível carregar os dados.")
+        end
+
+        warn("[WorldFarm] Falha ao atualizar:", result)
+        return false
     end
 
-    Data = result
-
-    if Options.Island then
-        Options.Island:SetValues(Data.Islands)
+    for key in pairs(Data) do
+        if type(result[key]) == "table" then
+            Data[key] = result[key]
+        else
+            Data[key] = {}
+        end
     end
 
-    if Options.NPC then
-        Options.NPC:SetValues(Data.NPCs)
+    local function update(id, key)
+        if Options[id] then
+            Options[id]:SetValues(Data[key])
+        end
     end
 
-    if Options.Boss then
-        Options.Boss:SetValues(Data.Bosses)
+    update("Island", "Islands")
+    update("NPC", "NPCs")
+    update("Boss", "Bosses")
+    update("Tool", "Tools")
+    update("Mult", "Tools")
+    update("VFX", "VFX")
+    update("ToolVFX", "ToolVFX")
+
+    if not silent then
+        notify("World Farm", "Dados atualizados.")
     end
 
-    local toolNames = {}
-
-    for name in pairs(Data.Tools) do
-        table.insert(toolNames, name)
-    end
-
-    table.sort(toolNames)
-
-    if Options.Tool then
-        Options.Tool:SetValues(toolNames)
-    end
-
-    if Options.Mult then
-        Options.Mult:SetValues(toolNames)
-    end
-
-    notify("Atualizado", "Dados carregados.")
+    return true
 end
 
-local function teleport(category, name)
-    if not name then return end
+_G.WorldFarmRefresh = refresh
 
-    local ok, result, message = pcall(function()
-        return Teleport:InvokeServer(category, name)
+--==================================================
+-- TELEPORT
+--==================================================
+
+local function teleport(category, targetName)
+    if not targetName then
+        return false
+    end
+
+    local success, result, message = pcall(function()
+        return Teleport:InvokeServer(category, targetName)
     end)
 
-    if not ok then
-        warn(result)
-    elseif not result then
-        warn(message)
+    if not success then
+        warn("[WorldFarm] Erro de teleporte:", result)
+        return false
     end
+
+    if not result then
+        warn("[WorldFarm] Teleporte recusado:", message)
+        return false
+    end
+
+    return true
 end
 
-local function addSearch(tab, id, title, placeholder, values, callback)
+--==================================================
+-- SEARCH
+--==================================================
+
+local function addSearch(tab, id, title, dataKey, callback)
+    Search[id] = ""
+
     tab:AddInput(id .. "Search", {
-        Title = title,
-        Placeholder = placeholder,
+        Title = "Pesquisar " .. title,
+        Placeholder = "Digite o nome...",
         Default = "",
         Finished = false
     })
 
     tab:AddDropdown(id, {
         Title = "Selecionar " .. title,
-        Values = values,
+        Values = {},
         Multi = false
     })
 
-    Options[id]:OnChanged(callback)
+    Options[id]:OnChanged(function(value)
+        callback(value)
+    end)
 
     Options[id .. "Search"]:OnChanged(function(value)
+        Search[id] = string.lower(value or "")
+
         local filtered = {}
 
-        for _, name in ipairs(values) do
+        for _, name in ipairs(Data[dataKey] or {}) do
             if string.find(
                 string.lower(name),
-                string.lower(value),
+                Search[id],
                 1,
                 true
             ) then
@@ -219,22 +273,23 @@ local function addSearch(tab, id, title, placeholder, values, callback)
 end
 
 --==================================================
--- TELEPORTE
+-- TELEPORTE: ILHAS
 --==================================================
 
 Tabs.Teleporte:AddButton({
     Title = "Atualizar ilhas",
-    Callback = refresh
+    Callback = function()
+        refresh(false)
+    end
 })
 
 addSearch(
     Tabs.Teleporte,
     "Island",
     "Ilha",
-    "Pesquisar ilha",
-    Data.Islands,
+    "Islands",
     function(value)
-        selected.Island = value
+        Selected.Island = value
     end
 )
 
@@ -244,12 +299,15 @@ Tabs.Teleporte:AddToggle("IslandToggle", {
 })
 
 Options.IslandToggle:OnChanged(function(value)
-    active.Island = value
+    Active.Island = value
 
     if value then
         task.spawn(function()
-            while active.Island do
-                teleport("Island", selected.Island)
+            while Active.Island do
+                if Selected.Island then
+                    teleport("Island", Selected.Island)
+                end
+
                 task.wait(2)
             end
         end)
@@ -257,37 +315,39 @@ Options.IslandToggle:OnChanged(function(value)
 end)
 
 --==================================================
--- FARM NPC
+-- FARM: NPC
 --==================================================
 
 Tabs.Farm:AddParagraph({
-    Title = "NPCs",
-    Content = "NPCs encontrados em SpawnsEnemy."
+    Title = "Farm NPC",
+    Content = "NPCs encontrados na pasta SpawnEnemy."
 })
 
 addSearch(
     Tabs.Farm,
     "NPC",
     "NPC",
-    "Pesquisar NPC",
-    Data.NPCs,
+    "NPCs",
     function(value)
-        selected.NPC = value
+        Selected.NPC = value
     end
 )
 
 Tabs.Farm:AddToggle("NPCToggle", {
-    Title = "Teleporte para NPC",
+    Title = "Teleporte automático para NPC",
     Default = false
 })
 
 Options.NPCToggle:OnChanged(function(value)
-    active.NPC = value
+    Active.NPC = value
 
     if value then
         task.spawn(function()
-            while active.NPC do
-                teleport("NPC", selected.NPC)
+            while Active.NPC do
+                if Selected.NPC then
+                    teleport("NPC", Selected.NPC)
+                end
+
                 task.wait(2)
             end
         end)
@@ -295,37 +355,39 @@ Options.NPCToggle:OnChanged(function(value)
 end)
 
 --==================================================
--- FARM BOSSES
+-- FARM: BOSS
 --==================================================
 
 Tabs.Farm:AddParagraph({
-    Title = "Bosses",
-    Content = "Bosses encontrados em World > Map > Boss Spawn > Summons."
+    Title = "Farm Boss",
+    Content = "Bosses encontrados na pasta Summons."
 })
 
 addSearch(
     Tabs.Farm,
     "Boss",
     "Boss",
-    "Pesquisar Boss",
-    Data.Bosses,
+    "Bosses",
     function(value)
-        selected.Boss = value
+        Selected.Boss = value
     end
 )
 
 Tabs.Farm:AddToggle("BossToggle", {
-    Title = "Teleporte para Boss",
+    Title = "Teleporte automático para Boss",
     Default = false
 })
 
 Options.BossToggle:OnChanged(function(value)
-    active.Boss = value
+    Active.Boss = value
 
     if value then
         task.spawn(function()
-            while active.Boss do
-                teleport("Boss", selected.Boss)
+            while Active.Boss do
+                if Selected.Boss then
+                    teleport("Boss", Selected.Boss)
+                end
+
                 task.wait(2)
             end
         end)
@@ -333,10 +395,14 @@ Options.BossToggle:OnChanged(function(value)
 end)
 
 --==================================================
--- AUTO CLICK E SKILL
+-- TOOLS
 --==================================================
 
 local function getTool(name)
+    if not name then
+        return nil
+    end
+
     local character = Player.Character
     local backpack = Player:FindFirstChildOfClass("Backpack")
 
@@ -351,12 +417,16 @@ local function getTool(name)
     if tool and tool:IsA("Tool") then
         return tool
     end
+
+    return nil
 end
 
 local function equipTool(name)
     local tool = getTool(name)
     local character = Player.Character
-    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+
+    local humanoid = character
+        and character:FindFirstChildOfClass("Humanoid")
 
     if tool and humanoid and tool.Parent ~= character then
         humanoid:EquipTool(tool)
@@ -365,18 +435,22 @@ local function equipTool(name)
     return tool
 end
 
+--==================================================
+-- AUTO CLICK
+--==================================================
+
 Tabs.Farm:AddToggle("AutoClick", {
     Title = "Auto Click",
     Default = false
 })
 
 Options.AutoClick:OnChanged(function(value)
-    active.Click = value
+    Active.Click = value
 
     if value then
         task.spawn(function()
-            while active.Click do
-                local tool = selected.Tool and equipTool(selected.Tool)
+            while Active.Click do
+                local tool = equipTool(Selected.Tool)
 
                 if tool then
                     pcall(function()
@@ -390,30 +464,24 @@ Options.AutoClick:OnChanged(function(value)
     end
 end)
 
-local skillConnection
+--==================================================
+-- AUTO SKILL
+--==================================================
 
 Tabs.Farm:AddToggle("AutoSkill", {
     Title = "Auto Skill",
-    Description = "Detecta Parts temporárias da Tool.",
     Default = false
 })
 
 Options.AutoSkill:OnChanged(function(value)
-    active.Skill = value
-
-    if skillConnection then
-        skillConnection:Disconnect()
-        skillConnection = nil
-    end
-
     if value then
-        skillConnection = workspace.DescendantAdded:Connect(function(obj)
-            if active.Skill and obj:IsA("BasePart")
-                and selected.Tool
-                and obj.Name == selected.Tool then
+        notify(
+            "Auto Skill",
+            "Aguardando integração com os remotes reais de Skills."
+        )
 
-                print("Habilidade detectada:", obj.Name)
-            end
+        task.defer(function()
+            Options.AutoSkill:SetValue(false)
         end)
     end
 end)
@@ -424,35 +492,99 @@ end)
 
 Tabs.Settings:AddButton({
     Title = "Atualizar ferramentas",
-    Callback = refresh
+    Callback = function()
+        refresh(false)
+    end
 })
 
 Tabs.Settings:AddInput("ToolSearch", {
     Title = "Pesquisar Tool",
-    Placeholder = "Nome da ferramenta",
+    Placeholder = "Digite o nome...",
     Default = "",
     Finished = false
 })
 
 Tabs.Settings:AddDropdown("Tool", {
-    Title = "Tool principal",
+    Title = "Selecionar Tool principal",
     Values = {},
     Multi = false
 })
 
 Options.Tool:OnChanged(function(value)
-    selected.Tool = value
+    Selected.Tool = value
+end)
+
+Options.ToolSearch:OnChanged(function(value)
+    local filtered = {}
+    local query = string.lower(value or "")
+
+    for _, name in ipairs(Data.Tools) do
+        if string.find(string.lower(name), query, 1, true) then
+            table.insert(filtered, name)
+        end
+    end
+
+    Options.Tool:SetValues(filtered)
 end)
 
 Tabs.Settings:AddDropdown("Mult", {
-    Title = "Mult - várias Tools",
+    Title = "Mult Tools",
     Values = {},
     Multi = true,
     Default = {}
 })
 
 Options.Mult:OnChanged(function(value)
-    selected.Mult = value or {}
+    Selected.Mult = value or {}
+end)
+
+--==================================================
+-- SETTINGS: VFX
+--==================================================
+
+Tabs.Settings:AddParagraph({
+    Title = "VFX",
+    Content = "Efeitos encontrados em ReplicatedStorage.VFX."
+})
+
+Tabs.Settings:AddInput("VFXSearch", {
+    Title = "Pesquisar VFX",
+    Placeholder = "Nome do efeito...",
+    Default = "",
+    Finished = false
+})
+
+Tabs.Settings:AddDropdown("VFX", {
+    Title = "Selecionar VFX",
+    Values = {},
+    Multi = false
+})
+
+Options.VFX:OnChanged(function(value)
+    Selected.VFX = value
+end)
+
+Options.VFXSearch:OnChanged(function(value)
+    local filtered = {}
+    local query = string.lower(value or "")
+
+    for _, name in ipairs(Data.VFX) do
+        if string.find(string.lower(name), query, 1, true) then
+            table.insert(filtered, name)
+        end
+    end
+
+    Options.VFX:SetValues(filtered)
+end)
+
+Tabs.Settings:AddDropdown("ToolVFX", {
+    Title = "VFX correspondente à Tool",
+    Values = {},
+    Multi = false
+})
+
+Options.ToolVFX:OnChanged(function(value)
+    Selected.ToolVFX = value
 end)
 
 --==================================================
@@ -461,82 +593,85 @@ end)
 
 local lowGraphics = false
 local originals = {}
-local connection
+local graphicsConnection
 
-local shadows = Lighting.GlobalShadows
-local fog = Lighting.FogEnd
+local originalShadows = Lighting.GlobalShadows
+local originalFog = Lighting.FogEnd
 
-local function save(obj, property)
-    originals[obj] = originals[obj] or {}
+local function saveProperty(object, property)
+    originals[object] = originals[object] or {}
 
-    if originals[obj][property] == nil then
-        local ok, value = pcall(function()
-            return obj[property]
-        end)
+    if originals[object][property] ~= nil then
+        return
+    end
 
-        if ok then
-            originals[obj][property] = value
-        end
+    local success, value = pcall(function()
+        return object[property]
+    end)
+
+    if success then
+        originals[object][property] = value
     end
 end
 
-local function optimize(obj)
-    if obj:IsA("ParticleEmitter")
-        or obj:IsA("Trail")
-        or obj:IsA("Beam")
-        or obj:IsA("Fire")
-        or obj:IsA("Smoke")
-        or obj:IsA("Sparkles") then
+local function optimize(object)
+    if object:IsA("ParticleEmitter")
+        or object:IsA("Trail")
+        or object:IsA("Beam")
+        or object:IsA("Fire")
+        or object:IsA("Smoke")
+        or object:IsA("Sparkles") then
 
-        save(obj, "Enabled")
+        saveProperty(object, "Enabled")
 
         pcall(function()
-            obj.Enabled = false
+            object.Enabled = false
         end)
     end
 
-    if obj:IsA("BasePart") then
-        save(obj, "Material")
-        save(obj, "CastShadow")
+    if object:IsA("BasePart") then
+        saveProperty(object, "Material")
+        saveProperty(object, "CastShadow")
 
         pcall(function()
-            obj.Material = Enum.Material.SmoothPlastic
-            obj.CastShadow = false
+            object.Material = Enum.Material.SmoothPlastic
+            object.CastShadow = false
         end)
     end
 end
 
-local function restore()
-    for obj, properties in pairs(originals) do
-        if obj and obj.Parent then
+local function restoreGraphics()
+    for object, properties in pairs(originals) do
+        if object and object.Parent then
             for property, value in pairs(properties) do
                 pcall(function()
-                    obj[property] = value
+                    object[property] = value
                 end)
             end
         end
     end
 
     originals = {}
-    Lighting.GlobalShadows = shadows
-    Lighting.FogEnd = fog
+
+    Lighting.GlobalShadows = originalShadows
+    Lighting.FogEnd = originalFog
 end
 
 local function activateLowGraphics()
-    for _, obj in ipairs(game:GetDescendants()) do
-        optimize(obj)
+    for _, object in ipairs(game:GetDescendants()) do
+        optimize(object)
     end
 
     Lighting.GlobalShadows = false
     Lighting.FogEnd = 100000
 
-    if connection then
-        connection:Disconnect()
+    if graphicsConnection then
+        graphicsConnection:Disconnect()
     end
 
-    connection = game.DescendantAdded:Connect(function(obj)
+    graphicsConnection = game.DescendantAdded:Connect(function(object)
         if lowGraphics then
-            optimize(obj)
+            optimize(object)
         end
     end)
 end
@@ -552,37 +687,47 @@ Options.LowGraphics:OnChanged(function(value)
     if value then
         activateLowGraphics()
     else
-        if connection then
-            connection:Disconnect()
-            connection = nil
+        if graphicsConnection then
+            graphicsConnection:Disconnect()
+            graphicsConnection = nil
         end
 
-        restore()
+        restoreGraphics()
     end
 end)
-
-Tabs.Desempenho:AddToggle("AFK", {
-    Title = "Modo AFK de baixo consumo",
-    Default = false
-})
 
 Tabs.Desempenho:AddButton({
     Title = "Restaurar gráficos",
     Callback = function()
         lowGraphics = false
 
-        if connection then
-            connection:Disconnect()
-            connection = nil
+        if graphicsConnection then
+            graphicsConnection:Disconnect()
+            graphicsConnection = nil
         end
 
-        restore()
+        restoreGraphics()
         Options.LowGraphics:SetValue(false)
     end
 })
 
+Tabs.Desempenho:AddToggle("AFK", {
+    Title = "Modo AFK",
+    Default = false
+})
+
+Options.AFK:OnChanged(function(value)
+    if value then
+        notify("AFK", "A rotina AFK ainda não foi configurada.")
+
+        task.defer(function()
+            Options.AFK:SetValue(false)
+        end)
+    end
+end)
+
 --==================================================
--- SAVE E INTERFACE MANAGER
+-- SAVE MANAGER
 --==================================================
 
 SaveManager:SetLibrary(Fluent)
@@ -598,7 +743,7 @@ InterfaceManager:BuildInterfaceSection(Tabs.Settings)
 SaveManager:BuildConfigSection(Tabs.Settings)
 
 --==================================================
--- ÍCONE FLUTUANTE
+-- FLOATING ICON
 --==================================================
 
 local ScreenGui = Instance.new("ScreenGui")
@@ -608,6 +753,7 @@ ScreenGui.IgnoreGuiInset = true
 ScreenGui.Parent = PlayerGui
 
 local Button = Instance.new("ImageButton")
+Button.Name = "OpenButton"
 Button.Size = UDim2.fromOffset(60, 60)
 Button.Position = UDim2.new(0, 15, 0.5, -30)
 Button.BackgroundColor3 = Color3.new(0, 0, 0)
@@ -619,48 +765,27 @@ local Corner = Instance.new("UICorner")
 Corner.CornerRadius = UDim.new(1, 0)
 Corner.Parent = Button
 
-local Stroke = Instance.new("UIStroke")
-Stroke.Thickness = 1.5
-Stroke.Color = Color3.new(1, 1, 1)
-Stroke.Parent = Button
-
 local dragging = false
-local dragInput
 local dragStart
 local startPosition
-local moved = false
 
 Button.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
 
         dragging = true
-        moved = false
         dragStart = input.Position
         startPosition = Button.Position
-
-        input.Changed:Connect(function()
-            if input.UserInputState == Enum.UserInputState.End then
-                dragging = false
-            end
-        end)
-    end
-end)
-
-Button.InputChanged:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch then
-        dragInput = input
     end
 end)
 
 UserInputService.InputChanged:Connect(function(input)
-    if dragging and input == dragInput then
-        local delta = input.Position - dragStart
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch
+    ) then
 
-        if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
-            moved = true
-        end
+        local delta = input.Position - dragStart
 
         Button.Position = UDim2.new(
             startPosition.X.Scale,
@@ -671,42 +796,46 @@ UserInputService.InputChanged:Connect(function(input)
     end
 end)
 
-Button.Activated:Connect(function()
-    if moved then
-        moved = false
-        return
-    end
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
 
+        dragging = false
+    end
+end)
+
+Button.Activated:Connect(function()
     if Window.Minimized then
         Window:Minimize()
     end
 end)
 
-task.spawn(function()
-    while ScreenGui.Parent do
-        Button.Visible = Window.Minimized == true
-        task.wait(0.2)
-    end
-end)
-
 --==================================================
--- INICIAR
+-- INITIALIZATION
 --==================================================
 
 Window:SelectTab(1)
 
 task.spawn(function()
     task.wait(2)
-    refresh()
 
-    while task.wait(10) do
-        refresh()
+    refresh(true)
+
+    while task.wait(15) do
+        refresh(true)
+    end
+end)
+
+task.spawn(function()
+    while task.wait(0.2) do
+        Button.Visible = Window.Minimized == true
     end
 end)
 
 Fluent:Notify({
     Title = "World Farm",
-    Content = "Interface carregada com sucesso!",
+    Content = "Interface carregada.",
     Duration = 4
 })
 
+print("[WorldFarm] Cliente iniciado.")
