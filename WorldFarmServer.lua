@@ -1,6 +1,6 @@
 
 -- WorldFarmServer.lua
--- Coloque este script em ServerScriptService.
+-- Local: ServerScriptService
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,14 +9,19 @@ local World = workspace:WaitForChild("World")
 local Map = World:WaitForChild("Map")
 
 local Spawns = workspace:WaitForChild("Spawns")
-local EnemySpawns = Spawns:WaitForChild("SpawnsEnemy")
-
 local BossSpawn = Map:WaitForChild("Boss Spawn")
-local Summons = BossSpawn:WaitForChild("Summons")
-
 local VFX = ReplicatedStorage:WaitForChild("VFX")
 
--- Criar comunicação automaticamente
+-- Localiza pastas aceitando nomes alternativos
+local EnemySpawns =
+    Spawns:FindFirstChild("SpawnEnemy")
+    or Spawns:FindFirstChild("SpawnsEnemy")
+
+local Summons =
+    BossSpawn:FindFirstChild("Summons")
+    or BossSpawn:FindFirstChild("Summon")
+
+-- Cria a comunicação
 local Remotes = ReplicatedStorage:FindFirstChild("WorldFarmRemotes")
 
 if not Remotes then
@@ -27,6 +32,11 @@ end
 
 local function createFunction(name)
     local remote = Remotes:FindFirstChild(name)
+
+    if remote and not remote:IsA("RemoteFunction") then
+        remote:Destroy()
+        remote = nil
+    end
 
     if not remote then
         remote = Instance.new("RemoteFunction")
@@ -43,7 +53,9 @@ local Teleport = createFunction("Teleport")
 -- Utilidades
 local function getRoot(player)
     local character = player.Character
-    if not character then return nil end
+    if not character then
+        return nil
+    end
 
     return character:FindFirstChild("HumanoidRootPart")
 end
@@ -62,7 +74,6 @@ local function getNames(folder)
     end
 
     table.sort(names)
-
     return names
 end
 
@@ -71,7 +82,9 @@ local function getPlayerTools(player)
     local found = {}
 
     local function scan(container)
-        if not container then return end
+        if not container then
+            return
+        end
 
         for _, object in ipairs(container:GetChildren()) do
             if object:IsA("Tool") and not found[object.Name] then
@@ -81,11 +94,10 @@ local function getPlayerTools(player)
         end
     end
 
-    scan(player:FindFirstChild("Backpack"))
+    scan(player:FindFirstChildOfClass("Backpack"))
     scan(player.Character)
 
     table.sort(tools)
-
     return tools
 end
 
@@ -103,24 +115,21 @@ local function getVFXNames()
     end
 
     table.sort(names)
-
     return names
 end
 
 local function getToolVFX(player)
-    local tools = getPlayerTools(player)
-    local vfxNames = getVFXNames()
-    local result = {}
+    local toolLookup = {}
 
-    local vfxLookup = {}
-
-    for _, name in ipairs(vfxNames) do
-        vfxLookup[name] = true
+    for _, name in ipairs(getPlayerTools(player)) do
+        toolLookup[name] = true
     end
 
-    for _, toolName in ipairs(tools) do
-        if vfxLookup[toolName] then
-            table.insert(result, toolName)
+    local result = {}
+
+    for _, name in ipairs(getVFXNames()) do
+        if toolLookup[name] then
+            table.insert(result, name)
         end
     end
 
@@ -129,8 +138,7 @@ end
 
 -- Descoberta dos objetos
 local function getIslands()
-    local folder = Map:FindFirstChild("Island")
-    return getNames(folder)
+    return getNames(Map:FindFirstChild("Island"))
 end
 
 local function getNPCs()
@@ -153,15 +161,16 @@ GetData.OnServerInvoke = function(player)
     }
 end
 
--- Teleporte validado pelo servidor
+-- Procura um destino válido
 local function findTarget(folder, targetName)
-    if typeof(targetName) ~= "string" then
+    if not folder or typeof(targetName) ~= "string" then
         return nil
     end
 
     for _, object in ipairs(folder:GetChildren()) do
         if object.Name == targetName
             and (object:IsA("Model") or object:IsA("BasePart")) then
+
             return object
         end
     end
@@ -174,39 +183,55 @@ local function getTargetPosition(target)
         return target.Position
     end
 
-    local part = target.PrimaryPart
+    local part =
+        target.PrimaryPart
         or target:FindFirstChild("HumanoidRootPart")
         or target:FindFirstChildWhichIsA("BasePart", true)
 
     return part and part.Position or nil
 end
 
+-- Limite simples de chamadas de teleporte
+local lastTeleport = {}
+
 Teleport.OnServerInvoke = function(player, category, targetName)
+    if typeof(category) ~= "string"
+        or typeof(targetName) ~= "string" then
+
+        return false, "Pedido inválido."
+    end
+
+    local now = os.clock()
+
+    if lastTeleport[player] and now - lastTeleport[player] < 0.5 then
+        return false, "Aguarde antes de teleportar novamente."
+    end
+
+    lastTeleport[player] = now
+
     local root = getRoot(player)
 
     if not root then
         return false, "Personagem não encontrado."
     end
 
-    if typeof(category) ~= "string"
-        or typeof(targetName) ~= "string" then
-        return false, "Pedido inválido."
-    end
-
     local folder
 
     if category == "Island" then
         folder = Map:FindFirstChild("Island")
+
     elseif category == "NPC" then
         folder = EnemySpawns
+
     elseif category == "Boss" then
         folder = Summons
+
     else
         return false, "Categoria inválida."
     end
 
     if not folder then
-        return false, "Pasta não encontrada."
+        return false, "Pasta do destino não encontrada."
     end
 
     local target = findTarget(folder, targetName)
@@ -226,13 +251,16 @@ Teleport.OnServerInvoke = function(player, category, targetName)
     return true, "Teleporte realizado."
 end
 
--- Atualização quando o jogador entra
-Players.PlayerAdded:Connect(function(player)
-    player.CharacterAdded:Connect(function()
-        task.wait(1)
-        getPlayerTools(player)
-    end)
+Players.PlayerRemoving:Connect(function(player)
+    lastTeleport[player] = nil
 end)
 
-print("[WorldFarm] Servidor iniciado com sucesso.")
+print("[WorldFarm] Servidor iniciado.")
 
+if not EnemySpawns then
+    warn("[WorldFarm] Pasta SpawnEnemy/SpawnsEnemy não encontrada.")
+end
+
+if not Summons then
+    warn("[WorldFarm] Pasta Summons/Summon não encontrada.")
+end
