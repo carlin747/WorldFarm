@@ -1,19 +1,18 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
---==================================================
--- WORLD FARM CLIENT
---==================================================
+local Fluent = require(
+    ReplicatedStorage:WaitForChild("Fluent")
+)
 
-local Fluent = loadstring(game:HttpGet(
-    "https://github.com/dawid-scripts/Fluent/releases/latest/download/main.lua"
-))()
+local Addons = ReplicatedStorage:WaitForChild("FluentAddons")
 
-local SaveManager = loadstring(game:HttpGet(
-    "https://raw.githubusercontent.com/dawid-scripts/Fluent/master/Addons/SaveManager.lua"
-))()
+local SaveManager = require(
+    Addons:WaitForChild("SaveManager")
+)
 
-local InterfaceManager = loadstring(game:HttpGet(
-    "https://raw.githubusercontent.com/dawid-scripts/Fluent/master/Addons/InterfaceManager.lua"
-))()
+local InterfaceManager = require(
+    Addons:WaitForChild("InterfaceManager")
+)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
