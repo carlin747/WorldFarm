@@ -59,12 +59,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
 
-local Player = Players.LocalPlayer
-local PlayerGui = Player:WaitForChild("PlayerGui")
-
-local Remotes = ReplicatedStorage:WaitForChild("WorldFarmRemotes")
-local GetData = Remotes:WaitForChild("GetData")
-local Teleport = Remotes:WaitForChild("Teleport")
+local Remotes = ReplicatedStorage:FindFirstChild("WorldFarmRemotes")
+local GetData = Remotes and Remotes:FindFirstChild("GetData")
+local Teleport = Remotes and Remotes:FindFirstChild("Teleport")
 
 --==================================================
 -- WINDOW
