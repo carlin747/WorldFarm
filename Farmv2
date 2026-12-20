@@ -1,7 +1,9 @@
+
 --==================================================
--- FLUENT
+-- AUTO CHEAT
 --==================================================
 
+-- FLUENT
 local Fluent = loadstring(game:HttpGet(
     "https://github.com/dawid-scripts/Fluent/releases/latest/download/main.lua"
 ))()
@@ -15,31 +17,18 @@ local InterfaceManager = loadstring(game:HttpGet(
 ))()
 
 --==================================================
--- WINDOW
---==================================================
-
-local Window = Fluent:CreateWindow({
-    Title = "Auto Cheat",
-    SubTitle = "Feito por Davi",
-    TabWidth = 160,
-    Size = UDim2.fromOffset(580, 460),
-    Acrylic = false,
-    Theme = "Dark",
-    MinimizeKey = Enum.KeyCode.LeftControl
-})
-
---==================================================
--- SERVICES
+-- SERVIÇOS
 --==================================================
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local RS = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
 
 local Player = Players.LocalPlayer
 
 --==================================================
--- FOLDERS
+-- PASTAS E REMOTES
 --==================================================
 
 local DropFolder = Workspace
@@ -58,7 +47,21 @@ local Inventory = RS
     :WaitForChild("Inventory")
 
 --==================================================
--- TABS
+-- JANELA FLUENT
+--==================================================
+
+local Window = Fluent:CreateWindow({
+    Title = "Farm de baú",
+    SubTitle = "Aproveite",
+    TabWidth = 160,
+    Size = UDim2.fromOffset(580, 460),
+    Acrylic = false,
+    Theme = "Dark",
+    MinimizeKey = Enum.KeyCode.LeftControl
+})
+
+--==================================================
+-- ABAS
 --==================================================
 
 local MainTab = Window:AddTab({
@@ -67,7 +70,7 @@ local MainTab = Window:AddTab({
 })
 
 local ChestTab = Window:AddTab({
-    Title = "Auto Chest",
+    Title = "Farmzin",
     Icon = "box"
 })
 
@@ -77,51 +80,51 @@ local SettingsTab = Window:AddTab({
 })
 
 --==================================================
--- VARIABLES
+-- MAIN
+--==================================================
+
+MainTab:AddParagraph({
+    Title = "Auto baú",
+    Content = "Sistema automático de baús, armazenamento e desempenho."
+})
+
+--==================================================
+-- AUTO BAÚ
 --==================================================
 
 local AutoChest = false
-local AutoStorage = false
-
 local ChestRunning = false
-local StorageRunning = false
 
---==================================================
--- CHEST POSITION
---==================================================
-
-local function GetChestPosition(Chest)
-
-    if Chest:IsA("BasePart") then
-        return Chest.Position
+local function GetChestPosition(Object)
+    if not Object then
+        return nil
     end
 
-    if Chest:IsA("Model") then
-        return Chest:GetPivot().Position
+    if Object:IsA("BasePart") then
+        return Object.Position
     end
 
-    local Part = Chest:FindFirstChildWhichIsA(
+    if Object:IsA("Model") then
+        return Object:GetPivot().Position
+    end
+
+    local Part = Object:FindFirstChildWhichIsA(
         "BasePart",
         true
     )
 
-    return Part and Part.Position
+    if Part then
+        return Part.Position
+    end
+
+    return nil
 end
 
---==================================================
--- FIND CHEST
---==================================================
-
 local function FindChest()
-
     for Number = 1, 18 do
-
-        local Chest = DropFolder:FindFirstChild(
-            tostring(Number)
-        )
+        local Chest = DropFolder:FindFirstChild(tostring(Number))
 
         if Chest then
-
             local Prompt = Chest:FindFirstChildWhichIsA(
                 "ProximityPrompt",
                 true
@@ -130,20 +133,13 @@ local function FindChest()
             if Prompt and Prompt.Enabled then
                 return Chest, Prompt
             end
-
         end
-
     end
 
     return nil, nil
 end
 
---==================================================
--- TELEPORT
---==================================================
-
 local function TeleportToChest(Chest)
-
     local Character = Player.Character
 
     if not Character then
@@ -163,12 +159,7 @@ local function TeleportToChest(Chest)
     return true
 end
 
---==================================================
--- AUTO CHEST
---==================================================
-
 local function StartAutoChest()
-
     if ChestRunning then
         return
     end
@@ -176,65 +167,73 @@ local function StartAutoChest()
     ChestRunning = true
 
     task.spawn(function()
-
         while AutoChest do
-
             local Chest, Prompt = FindChest()
 
             if Chest and Prompt then
+                local Teleported = TeleportToChest(Chest)
 
-                if TeleportToChest(Chest) then
-
+                if Teleported then
                     task.wait(0.3)
 
                     if AutoChest
+                    and Prompt.Parent
+                    and Prompt.Enabled then
+
+                        pcall(function()
+                            Prompt:InputHoldBegin()
+                        end)
+
+                        task.wait(math.max(Prompt.HoldDuration, 0.1))
+
+                        pcall(function()
+                            Prompt:InputHoldEnd()
+                        end)
+
+                        local StartTime = os.clock()
+
+                        while AutoChest
                         and Chest.Parent
                         and Prompt.Parent
-                        and Prompt.Enabled then
-
-                        Prompt:InputHoldBegin()
-
-                        task.wait(math.max(
-                            Prompt.HoldDuration,
-                            0.1
-                        ))
-
-                        Prompt:InputHoldEnd()
-
+                        and Prompt.Enabled
+                        and os.clock() - StartTime < 8 do
+                            task.wait(0.1)
+                        end
                     end
-
-                    -- Esperar o baú desaparecer
-
-                    while AutoChest
-                        and Chest.Parent
-                        and Prompt.Parent do
-
-                        task.wait(0.5)
-
-                    end
-
                 end
-
             else
-
                 task.wait(1)
-
             end
 
+            task.wait(0.2)
         end
 
         ChestRunning = false
-
     end)
-
 end
+
+ChestTab:AddToggle("AutoChest", {
+    Title = "Auto baú",
+    Description = "Teleporta até os baús e coleta",
+    Default = false,
+
+    Callback = function(Value)
+        AutoChest = Value
+
+        if Value then
+            StartAutoChest()
+        end
+    end
+})
 
 --==================================================
 -- AUTO STORAGE
 --==================================================
 
-local function AutoStore()
+local AutoStorage = false
+local StorageRunning = false
 
+local function AutoStore()
     local Character = Player.Character
         or Player.CharacterAdded:Wait()
 
@@ -242,63 +241,44 @@ local function AutoStore()
     local Backpack = Player:WaitForChild("Backpack")
 
     for _, ItemData in ipairs(ItemsFolder:GetChildren()) do
-
         if not AutoStorage then
             break
         end
 
         local ItemName = ItemData.Name
-
         local Tool = Backpack:FindFirstChild(ItemName)
 
+        if not Tool then
+            Tool = Character:FindFirstChild(ItemName)
+        end
+
         if Tool and Tool:IsA("Tool") then
-
-            -- Equipar item
-
-            Humanoid:EquipTool(Tool)
+            pcall(function()
+                Humanoid:EquipTool(Tool)
+            end)
 
             task.wait(0.3)
 
-            -- Solicitar armazenamento
-
             local Success, Result = pcall(function()
-
                 return Inventory:InvokeServer(
                     "Add",
                     ItemName,
                     1
                 )
-
             end)
 
             if Success then
-
-                print(
-                    "Armazenamento solicitado:",
-                    ItemName,
-                    Result
-                )
-
+                print("Armazenamento solicitado:", ItemName, Result)
             else
-
-                warn(
-                    "Erro ao armazenar:",
-                    ItemName,
-                    Result
-                )
-
+                warn("Erro ao armazenar:", ItemName, Result)
             end
 
             task.wait(0.3)
-
         end
-
     end
-
 end
 
 local function StartAutoStorage()
-
     if StorageRunning then
         return
     end
@@ -306,113 +286,197 @@ local function StartAutoStorage()
     StorageRunning = true
 
     task.spawn(function()
-
         while AutoStorage do
-
             local Success, Error = pcall(AutoStore)
 
             if not Success then
-                warn("Auto Storage:", Error)
+                warn("Erro no Auto Storage:", Error)
             end
 
             task.wait(2)
-
         end
 
         StorageRunning = false
-
     end)
-
 end
-
---==================================================
--- TOGGLE: AUTO CHEST
---==================================================
-
-ChestTab:AddToggle("AutoChest", {
-    Title = "Auto Chest",
-    Description = "Teleportar e interagir com os baús",
-    Default = false,
-
-    Callback = function(Value)
-
-        AutoChest = Value
-
-        if Value then
-
-            StartAutoChest()
-
-            Fluent:Notify({
-                Title = "Auto Chest",
-                Content = "Automação ativada!",
-                Duration = 3
-            })
-
-        else
-
-            Fluent:Notify({
-                Title = "Auto Chest",
-                Content = "Automação desativada!",
-                Duration = 3
-            })
-
-        end
-
-    end
-})
-
---==================================================
--- TOGGLE: AUTO STORAGE
---==================================================
 
 ChestTab:AddToggle("AutoStorage", {
     Title = "Auto Storage",
-    Description = "Armazenar automaticamente os itens",
+    Description = "Guarda automaticamente os itens no inventário",
     Default = false,
 
     Callback = function(Value)
-
         AutoStorage = Value
 
         if Value then
-
             StartAutoStorage()
-
-            Fluent:Notify({
-                Title = "Auto Storage",
-                Content = "Armazenamento ativado!",
-                Duration = 3
-            })
-
-        else
-
-            Fluent:Notify({
-                Title = "Auto Storage",
-                Content = "Armazenamento desativado!",
-                Duration = 3
-            })
-
         end
-
     end
 })
 
 --==================================================
--- INFORMATION
+-- DIMINUI GRÁFICO
 --==================================================
 
-ChestTab:AddParagraph({
-    Title = "Auto Chest",
-    Content = "Local: Workspace.Runtime.Drop\nBaús: 1 até 18\nInteração: ProximityPrompt"
-})
+local DiminuiGrafico = false
+local OriginalProperties = {}
 
-ChestTab:AddParagraph({
-    Title = "Auto Storage",
-    Content = "Local dos itens: ReplicatedStorage.VFX.Visuals.ItemModels.Items\nRemote: Inventory"
+local function SaveAndSet(Object, Property, Value)
+    local Success, Original = pcall(function()
+        return Object[Property]
+    end)
+
+    if not Success then
+        return
+    end
+
+    if not OriginalProperties[Object] then
+        OriginalProperties[Object] = {}
+    end
+
+    if OriginalProperties[Object][Property] == nil then
+        OriginalProperties[Object][Property] = Original
+    end
+
+    pcall(function()
+        Object[Property] = Value
+    end)
+end
+
+local function OptimizeObject(Object)
+    if not DiminuiGrafico then
+        return
+    end
+
+    -- EFEITOS
+    if Object:IsA("ParticleEmitter")
+    or Object:IsA("Trail")
+    or Object:IsA("Beam")
+    or Object:IsA("Fire")
+    or Object:IsA("Smoke")
+    or Object:IsA("Sparkles")
+    or Object:IsA("PostEffect") then
+
+        SaveAndSet(Object, "Enabled", false)
+    end
+
+    -- PEÇAS
+    if Object:IsA("BasePart") then
+        SaveAndSet(Object, "CastShadow", false)
+        SaveAndSet(Object, "Reflectance", 0)
+
+        SaveAndSet(
+            Object,
+            "Material",
+            Enum.Material.SmoothPlastic
+        )
+    end
+
+    -- TEXTURAS
+    if Object:IsA("Decal")
+    or Object:IsA("Texture") then
+        SaveAndSet(Object, "Transparency", 1)
+    end
+
+    -- MODELOS 3D
+    if Object:IsA("MeshPart") then
+        SaveAndSet(
+            Object,
+            "RenderFidelity",
+            Enum.RenderFidelity.Performance
+        )
+    end
+end
+
+local function ActivatePerformance()
+    -- ILUMINAÇÃO
+    SaveAndSet(Lighting, "GlobalShadows", false)
+    SaveAndSet(Lighting, "EnvironmentDiffuseScale", 0)
+    SaveAndSet(Lighting, "EnvironmentSpecularScale", 0)
+
+    -- TERRENO
+    local Terrain = Workspace:FindFirstChildOfClass("Terrain")
+
+    if Terrain then
+        SaveAndSet(Terrain, "Decoration", false)
+    end
+
+    -- OBJETOS EXISTENTES
+    local Objects = Workspace:GetDescendants()
+
+    for Index, Object in ipairs(Objects) do
+        OptimizeObject(Object)
+
+        if Index % 100 == 0 then
+            task.wait()
+        end
+    end
+
+    local LightingObjects = Lighting:GetDescendants()
+
+    for Index, Object in ipairs(LightingObjects) do
+        OptimizeObject(Object)
+
+        if Index % 100 == 0 then
+            task.wait()
+        end
+    end
+end
+
+local function RestorePerformance()
+    for Object, Properties in pairs(OriginalProperties) do
+        if Object.Parent then
+            for Property, Original in pairs(Properties) do
+                pcall(function()
+                    Object[Property] = Original
+                end)
+            end
+        end
+    end
+
+    OriginalProperties = {}
+end
+
+-- DETECTAR OBJETOS NOVOS
+Workspace.DescendantAdded:Connect(function(Object)
+    if DiminuiGrafico then
+        OptimizeObject(Object)
+    end
+end)
+
+Lighting.DescendantAdded:Connect(function(Object)
+    if DiminuiGrafico then
+        OptimizeObject(Object)
+    end
+end)
+
+-- TOGGLE
+SettingsTab:AddToggle("DiminuiGrafico", {
+    Title = "Diminui gráfico",
+    Description = "Reduz efeitos, sombras, texturas e detalhes visuais",
+    Default = false,
+
+    Callback = function(Value)
+        DiminuiGrafico = Value
+
+        if Value then
+            ActivatePerformance()
+        else
+            RestorePerformance()
+        end
+
+        Fluent:Notify({
+            Title = "Desempenho",
+            Content = Value
+                and "Diminui gráfico ativado!"
+                or "Gráficos restaurados!",
+            Duration = 3
+        })
+    end
 })
 
 --==================================================
--- SETTINGS
+-- SAVE MANAGER
 --==================================================
 
 SaveManager:SetLibrary(Fluent)
@@ -422,13 +486,13 @@ SaveManager:BuildConfigSection(SettingsTab)
 InterfaceManager:BuildInterfaceSection(SettingsTab)
 
 --==================================================
--- START
+-- FINALIZAÇÃO
 --==================================================
 
 Window:SelectTab(ChestTab)
 
 Fluent:Notify({
-    Title = "Auto Cheat",
+    Title = "Farm de baú",
     Content = "Interface carregada com sucesso!",
-    Duration = 5
+    Duration = 4
 })
