@@ -163,6 +163,77 @@ Title = "Farmzin",
 Icon = "box"
 })
 
+--==================================================
+-- WEBHOOK TAB
+--==================================================
+
+local WebhookTab = Window:AddTab({
+    Title = "Webhook",
+    Icon = "bell"
+})
+
+local WebhookURL = ""
+local WebhookEnabled = false
+local NotifyChest = true
+local NotifyStorage = true
+
+WebhookTab:AddParagraph({
+    Title = "Discord Webhook",
+    Content = "Configure suas notificações pessoais."
+})
+
+WebhookTab:AddInput("WebhookURL", {
+    Title = "URL do Discord",
+    Description = "Cole sua URL pessoal.",
+    Default = "",
+    Placeholder = "https://discord.com/api/webhooks/...",
+    Callback = function(Value)
+        WebhookURL = Value
+    end
+})
+
+WebhookTab:AddToggle("WebhookEnabled", {
+    Title = "Ativar Webhook",
+    Default = false,
+    Callback = function(Value)
+        WebhookEnabled = Value
+    end
+})
+
+WebhookTab:AddToggle("NotifyChest", {
+    Title = "Notificar Baús",
+    Default = true,
+    Callback = function(Value)
+        NotifyChest = Value
+    end
+})
+
+WebhookTab:AddToggle("NotifyStorage", {
+    Title = "Notificar Itens Armazenados",
+    Default = true,
+    Callback = function(Value)
+        NotifyStorage = Value
+    end
+})
+
+WebhookTab:AddButton({
+    Title = "Testar Webhook",
+    Description = "Validar a URL informada",
+    Callback = function()
+        local Valid = WebhookURL:match(
+            "^https://discord%.com/api/webhooks/"
+        )
+
+        Fluent:Notify({
+            Title = "Webhook",
+            Content = Valid
+                and "URL reconhecida. Falta testar pelo servidor."
+                or "URL inválida.",
+            Duration = 4
+        })
+    end
+})
+
 local SettingsTab = Window:AddTab({
 Title = "Settings",
 Icon = "settings"
