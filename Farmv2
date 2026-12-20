@@ -1,4 +1,3 @@
-
 --==================================================
 -- AUTO CHEAT
 --==================================================
@@ -24,6 +23,7 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local RS = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
+local UserInputService = game:GetService("UserInputService")
 
 local Player = Players.LocalPlayer
 
@@ -61,13 +61,100 @@ local Window = Fluent:CreateWindow({
 })
 
 --==================================================
--- ABAS
+-- ÍCONE FLUTUANTE
 --==================================================
 
-local MainTab = Window:AddTab({
-    Title = "Main",
-    Icon = "home"
-})
+local MinimizeButton = Instance.new("ImageButton")
+MinimizeButton.Name = "OpenInterface"
+MinimizeButton.Size = UDim2.fromOffset(55, 55)
+MinimizeButton.Position = UDim2.new(0, 20, 0.5, -27)
+MinimizeButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+MinimizeButton.BorderSizePixel = 0
+
+-- IMAGEM CORRIGIDA
+MinimizeButton.Image = "rbxthumb://type=Asset&id=110130741609463&w=420&h=420"
+MinimizeButton.ImageColor3 = Color3.fromRGB(255, 255, 255)
+MinimizeButton.ImageTransparency = 0
+MinimizeButton.ScaleType = Enum.ScaleType.Fit
+
+MinimizeButton.Visible = false
+MinimizeButton.Active = true
+MinimizeButton.AutoButtonColor = true
+MinimizeButton.ZIndex = 10000
+MinimizeButton.Parent = Fluent.GUI
+
+local Corner = Instance.new("UICorner")
+Corner.CornerRadius = UDim.new(0, 12)
+Corner.Parent = MinimizeButton
+
+local Border = Instance.new("UIStroke")
+Border.Color = Color3.fromRGB(255, 255, 255)
+Border.Thickness = 2
+Border.Parent = MinimizeButton
+
+--==================================================
+-- ARRASTAR ÍCONE
+--==================================================
+
+local Dragging = false
+local DragStart = nil
+local StartPosition = nil
+
+MinimizeButton.InputBegan:Connect(function(Input)
+    if Input.UserInputType == Enum.UserInputType.MouseButton1
+    or Input.UserInputType == Enum.UserInputType.Touch then
+
+        Dragging = true
+        DragStart = Input.Position
+        StartPosition = MinimizeButton.Position
+
+        Input.Changed:Connect(function()
+            if Input.UserInputState == Enum.UserInputState.End then
+                Dragging = false
+            end
+        end)
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(Input)
+    if not Dragging then
+        return
+    end
+
+    if Input.UserInputType == Enum.UserInputType.MouseMovement
+    or Input.UserInputType == Enum.UserInputType.Touch then
+
+        local Delta = Input.Position - DragStart
+
+        MinimizeButton.Position = UDim2.new(
+            StartPosition.X.Scale,
+            StartPosition.X.Offset + Delta.X,
+            StartPosition.Y.Scale,
+            StartPosition.Y.Offset + Delta.Y
+        )
+    end
+end)
+
+--==================================================
+-- MINIMIZAR E RESTAURAR
+--==================================================
+
+task.spawn(function()
+    while not Fluent.Unloaded do
+        MinimizeButton.Visible = Window.Minimized
+        task.wait(0.1)
+    end
+end)
+
+MinimizeButton.Activated:Connect(function()
+    if Window.Minimized then
+        Window:Minimize()
+    end
+end)
+
+--==================================================
+-- ABAS
+--==================================================
 
 local ChestTab = Window:AddTab({
     Title = "Farmzin",
@@ -77,15 +164,6 @@ local ChestTab = Window:AddTab({
 local SettingsTab = Window:AddTab({
     Title = "Settings",
     Icon = "settings"
-})
-
---==================================================
--- MAIN
---==================================================
-
-MainTab:AddParagraph({
-    Title = "Auto baú",
-    Content = "Sistema automático de baús, armazenamento e desempenho."
 })
 
 --==================================================
@@ -348,7 +426,6 @@ local function OptimizeObject(Object)
         return
     end
 
-    -- EFEITOS
     if Object:IsA("ParticleEmitter")
     or Object:IsA("Trail")
     or Object:IsA("Beam")
@@ -360,7 +437,6 @@ local function OptimizeObject(Object)
         SaveAndSet(Object, "Enabled", false)
     end
 
-    -- PEÇAS
     if Object:IsA("BasePart") then
         SaveAndSet(Object, "CastShadow", false)
         SaveAndSet(Object, "Reflectance", 0)
@@ -372,13 +448,11 @@ local function OptimizeObject(Object)
         )
     end
 
-    -- TEXTURAS
     if Object:IsA("Decal")
     or Object:IsA("Texture") then
         SaveAndSet(Object, "Transparency", 1)
     end
 
-    -- MODELOS 3D
     if Object:IsA("MeshPart") then
         SaveAndSet(
             Object,
@@ -389,19 +463,16 @@ local function OptimizeObject(Object)
 end
 
 local function ActivatePerformance()
-    -- ILUMINAÇÃO
     SaveAndSet(Lighting, "GlobalShadows", false)
     SaveAndSet(Lighting, "EnvironmentDiffuseScale", 0)
     SaveAndSet(Lighting, "EnvironmentSpecularScale", 0)
 
-    -- TERRENO
     local Terrain = Workspace:FindFirstChildOfClass("Terrain")
 
     if Terrain then
         SaveAndSet(Terrain, "Decoration", false)
     end
 
-    -- OBJETOS EXISTENTES
     local Objects = Workspace:GetDescendants()
 
     for Index, Object in ipairs(Objects) do
@@ -437,7 +508,6 @@ local function RestorePerformance()
     OriginalProperties = {}
 end
 
--- DETECTAR OBJETOS NOVOS
 Workspace.DescendantAdded:Connect(function(Object)
     if DiminuiGrafico then
         OptimizeObject(Object)
@@ -450,7 +520,6 @@ Lighting.DescendantAdded:Connect(function(Object)
     end
 end)
 
--- TOGGLE
 SettingsTab:AddToggle("DiminuiGrafico", {
     Title = "Diminui gráfico",
     Description = "Reduz efeitos, sombras, texturas e detalhes visuais",
