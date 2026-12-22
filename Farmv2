@@ -602,14 +602,22 @@ end
 })
 
 --==================================================
--- SAVE MANAGER
+-- SAVE MANAGER - WORLDFARM
 --==================================================
 
 SaveManager:SetLibrary(Fluent)
 InterfaceManager:SetLibrary(Fluent)
 
+SaveManager:SetFolder("WorldFarm")
+InterfaceManager:SetFolder("WorldFarm")
+
+SaveManager:IgnoreThemeSettings()
+
 SaveManager:BuildConfigSection(SettingsTab)
 InterfaceManager:BuildInterfaceSection(SettingsTab)
+
+-- Carregar configurações salvas
+SaveManager:LoadAutoloadConfig()
 
 --==================================================
 -- FINALIZAÇÃO
