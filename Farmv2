@@ -601,7 +601,6 @@ end
 
 })
 
-
 --==================================================
 -- SAVE MANAGER - WORLDFARM
 --==================================================
@@ -614,15 +613,15 @@ InterfaceManager:SetFolder("WorldFarm")
 
 SaveManager:IgnoreThemeSettings()
 
+-- Registrar as configurações
 SaveManager:BuildConfigSection(SettingsTab)
 InterfaceManager:BuildInterfaceSection(SettingsTab)
 
--- AUTLOAD
+-- Carregar configuração automática
 task.defer(function()
     task.wait(1)
     SaveManager:LoadAutoloadConfig()
 end)
-
 --==================================================
 -- FINALIZAÇÃO
 --==================================================
