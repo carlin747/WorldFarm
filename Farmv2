@@ -1,5 +1,5 @@
 --==================================================
--- AUTO CHEAT
+-- Farm
 --==================================================
 
 -- FLUENT
@@ -51,8 +51,8 @@ local Inventory = RS
 --==================================================
 
 local Window = Fluent:CreateWindow({
-Title = "Farm de baú",
-SubTitle = "Aproveite",
+Title = "WorldFarm",
+SubTitle = "Slaman",
 TabWidth = 160,
 Size = UDim2.fromOffset(580, 460),
 Acrylic = false,
@@ -104,15 +104,16 @@ MinimizeButton.InputBegan:Connect(function(Input)
 if Input.UserInputType == Enum.UserInputType.MouseButton1
 or Input.UserInputType == Enum.UserInputType.Touch then
 
-Dragging = true  
-    DragStart = Input.Position  
-    StartPosition = MinimizeButton.Position  
+Dragging = true
+DragStart = Input.Position
+StartPosition = MinimizeButton.Position
 
-    Input.Changed:Connect(function()  
-        if Input.UserInputState == Enum.UserInputState.End then  
-            Dragging = false  
-        end  
-    end)  
+Input.Changed:Connect(function()
+if Input.UserInputState == Enum.UserInputState.End then
+Dragging = false
+end
+end)
+
 end
 
 end)
@@ -122,17 +123,18 @@ if not Dragging then
 return
 end
 
-if Input.UserInputType == Enum.UserInputType.MouseMovement  
-or Input.UserInputType == Enum.UserInputType.Touch then  
+if Input.UserInputType == Enum.UserInputType.MouseMovement
+or Input.UserInputType == Enum.UserInputType.Touch then
 
-    local Delta = Input.Position - DragStart  
+local Delta = Input.Position - DragStart
 
-    MinimizeButton.Position = UDim2.new(  
-        StartPosition.X.Scale,  
-        StartPosition.X.Offset + Delta.X,  
-        StartPosition.Y.Scale,  
-        StartPosition.Y.Offset + Delta.Y  
-    )  
+MinimizeButton.Position = UDim2.new(
+StartPosition.X.Scale,
+StartPosition.X.Offset + Delta.X,
+StartPosition.Y.Scale,
+StartPosition.Y.Offset + Delta.Y
+)
+
 end
 
 end)
@@ -164,59 +166,88 @@ Icon = "box"
 })
 
 local SettingsTab = Window:AddTab({
-Title = "Settings",
+Title = "Configurações",
 Icon = "settings"
 })
 --==================================================
--- SERVER HOP
+-- SERVER HOP - FLUENT
 --==================================================
 
 local TeleportService = game:GetService("TeleportService")
 
-local ServerHop = false
+local ServerHopEnabled = false
 local ServerHopRunning = false
 
+local function HasChest()
+for Number = 1, 18 do
+local Chest = DropFolder:FindFirstChild(tostring(Number))
+
+if Chest then
+local Prompt = Chest:FindFirstChildWhichIsA(
+"ProximityPrompt",
+true
+)
+
+if Prompt and Prompt.Enabled then    
+        return true    
+    end    
+end
+
+end
+
+return false
+
+end
+
 local function StartServerHop()
-    if ServerHopRunning then return end
+if ServerHopRunning then return end
 
-    ServerHopRunning = true
+ServerHopRunning = true
 
-    task.spawn(function()
-        while ServerHop do
-            Fluent:Notify({
-                Title = "ServerHop",
-                Content = "Procurando uma nova sessão...",
-                Duration = 3
-            })
+task.spawn(function()
+while ServerHopEnabled do
+if not HasChest() then
+Fluent:Notify({
+Title = "ServerHop",
+Content = "Nenhum baú encontrado!",
+Duration = 3
+})
 
-            local Success, Error = pcall(function()
-                TeleportService:Teleport(game.PlaceId, Player)
-            end)
+local Success, Error = pcall(function()    
+            TeleportService:Teleport(game.PlaceId, Player)    
+        end)    
 
-            if Success then
-                break
-            end
+        if not Success then    
+            warn(Error)    
+            task.wait(5)    
+        else    
+            break    
+        end    
+    end    
 
-            warn("Falha no ServerHop:", Error)
-            task.wait(5)
-        end
+    task.wait(2)    
+end    
 
-        ServerHopRunning = false
-    end)
+ServerHopRunning = false
+
+end)
+
 end
 
 ChestTab:AddToggle("ServerHop", {
-    Title = "ServerHop",
-    Description = "Solicita entrada em outra sessão.",
-    Default = false,
+Title = "ServerHop",
+Description = "Verifica os baús e troca de servidor quando não houver nenhum.",
+Default = false,
 
-    Callback = function(Value)
-        ServerHop = Value
+Callback = function(Value)
+ServerHopEnabled = Value
 
-        if Value then
-            StartServerHop()
-        end
-    end
+if Value then    
+    StartServerHop()    
+end
+
+end
+
 })
 --==================================================
 -- AUTO BAÚ
@@ -230,22 +261,22 @@ if not Object then
 return nil
 end
 
-if Object:IsA("BasePart") then  
-    return Object.Position  
-end  
+if Object:IsA("BasePart") then
+return Object.Position
+end
 
-if Object:IsA("Model") then  
-    return Object:GetPivot().Position  
-end  
+if Object:IsA("Model") then
+return Object:GetPivot().Position
+end
 
-local Part = Object:FindFirstChildWhichIsA(  
-    "BasePart",  
-    true  
-)  
+local Part = Object:FindFirstChildWhichIsA(
+"BasePart",
+true
+)
 
-if Part then  
-    return Part.Position  
-end  
+if Part then
+return Part.Position
+end
 
 return nil
 
@@ -255,17 +286,18 @@ local function FindChest()
 for Number = 1, 18 do
 local Chest = DropFolder:FindFirstChild(tostring(Number))
 
-if Chest then  
-        local Prompt = Chest:FindFirstChildWhichIsA(  
-            "ProximityPrompt",  
-            true  
-        )  
+if Chest then
+local Prompt = Chest:FindFirstChildWhichIsA(
+"ProximityPrompt",
+true
+)
 
-        if Prompt and Prompt.Enabled then  
-            return Chest, Prompt  
-        end  
-    end  
-end  
+if Prompt and Prompt.Enabled then
+return Chest, Prompt
+end
+end
+
+end
 
 return nil, nil
 
@@ -274,117 +306,121 @@ end
 local function TeleportToChest(Chest)
 local Character = Player.Character
 
-if not Character then  
-    return false  
-end  
+if not Character then
+return false
+end
 
-local Position = GetChestPosition(Chest)  
+local Position = GetChestPosition(Chest)
 
-if not Position then  
-    return false  
-end  
+if not Position then
+return false
+end
 
-Character:PivotTo(  
-    CFrame.new(Position + Vector3.new(0, 3, 0))  
-)  
+Character:PivotTo(
+CFrame.new(Position + Vector3.new(0, 3, 0))
+)
 
 return true
 
 end
 
 local function StartAutoChest()
-    if ChestRunning then
-        return
-    end
+if ChestRunning then
+return
+end
 
-    ChestRunning = true
+ChestRunning = true
 
-    task.spawn(function()
-        while AutoChest do
-            local Chest, Prompt = FindChest()
+task.spawn(function()
+while AutoChest do
+local Chest, Prompt = FindChest()
 
-            if Chest and Prompt then
-                local Teleported = TeleportToChest(Chest)
+if Chest and Prompt then    
+        local Teleported = TeleportToChest(Chest)    
 
-                if Teleported then
-                    task.wait(0.5)
+        if Teleported then    
+            task.wait(0.5)    
 
-                    local MaxAttempts = 5
-                    local Collected = false
+            local MaxAttempts = 5    
+            local Collected = false    
 
-                    for Attempt = 1, MaxAttempts do
-                        if not AutoChest then
-                            break
-                        end
+            for Attempt = 1, MaxAttempts do    
+                if not AutoChest then    
+                    break    
+                end    
 
-                        if not Chest.Parent
-                        or not Prompt.Parent
-                        or not Prompt.Enabled then
-                            Collected = true
-                            break
-                        end
+                if not Chest.Parent    
+                or not Prompt.Parent    
+                or not Prompt.Enabled then    
+                    Collected = true    
+                    break    
+                end    
 
-                        pcall(function()
-                            Prompt:InputHoldBegin()
-                        end)
+                pcall(function()    
+                    Prompt:InputHoldBegin()    
+                end)    
 
-                        task.wait(math.max(Prompt.HoldDuration, 0.1))
+                task.wait(math.max(Prompt.HoldDuration, 0.1))    
 
-                        pcall(function()
-                            Prompt:InputHoldEnd()
-                        end)
+                pcall(function()    
+                    Prompt:InputHoldEnd()    
+                end)    
 
-                        -- Aguarda a confirmação da coleta
-                        local StartTime = os.clock()
+                -- Aguarda a confirmação da coleta    
+                local StartTime = os.clock()    
 
-                        while AutoChest
-                        and Chest.Parent
-                        and Prompt.Parent
-                        and Prompt.Enabled
-                        and os.clock() - StartTime < 1.5 do
-                            task.wait(0.1)
-                        end
+                while AutoChest    
+                and Chest.Parent    
+                and Prompt.Parent    
+                and Prompt.Enabled    
+                and os.clock() - StartTime < 1.5 do    
+                    task.wait(0.1)    
+                end    
 
-                        if not Chest.Parent
-                        or not Prompt.Parent
-                        or not Prompt.Enabled then
-                            Collected = true
-                            break
-                        end
+                if not Chest.Parent    
+                or not Prompt.Parent    
+                or not Prompt.Enabled then    
+                    Collected = true    
+                    break    
+                end    
 
-                        -- Pequena pausa antes da próxima tentativa
-                        if Attempt < MaxAttempts then
-                            task.wait(0.5)
-                        end
-                    end
+                -- Pequena pausa antes da próxima tentativa    
+                if Attempt < MaxAttempts then    
+                    task.wait(0.5)    
+                end    
+            end    
 
-                    if not Collected then
-                        task.wait(1)
-                    end
-                end
-            else
-                task.wait(1)
-            end
+            if not Collected then    
+                task.wait(1)    
+            end    
+        end    
+    else    
+        task.wait(1)    
+    end    
 
-            task.wait(0.2)
-        end
+    task.wait(0.2)    
+end    
 
-        ChestRunning = false
-    end)
+ChestRunning = false
+
+end)
+
 end
 
 ChestTab:AddToggle("AutoChest", {
-    Title = "Auto baú",
-    Description = "Teleporta até os baús e coleta",
-    Default = false,
+Title = "Auto baú",
+Description = "Teleporta até os baús e coleta",
+Default = false,
 
-    Callback = function(Value)
-        AutoChest = Value
+Callback = function(Value)
+AutoChest = Value
 
-        if Value then
-            StartAutoChest()
-        end
-    end
+if Value then    
+    StartAutoChest()    
+end
+
+end
+
 })
 
 --==================================================
@@ -398,44 +434,46 @@ local function AutoStore()
 local Character = Player.Character
 or Player.CharacterAdded:Wait()
 
-local Humanoid = Character:WaitForChild("Humanoid")  
-local Backpack = Player:WaitForChild("Backpack")  
+local Humanoid = Character:WaitForChild("Humanoid")
+local Backpack = Player:WaitForChild("Backpack")
 
-for _, ItemData in ipairs(ItemsFolder:GetChildren()) do  
-    if not AutoStorage then  
-        break  
-    end  
+for _, ItemData in ipairs(ItemsFolder:GetChildren()) do
+if not AutoStorage then
+break
+end
 
-    local ItemName = ItemData.Name  
-    local Tool = Backpack:FindFirstChild(ItemName)  
+local ItemName = ItemData.Name
+local Tool = Backpack:FindFirstChild(ItemName)
 
-    if not Tool then  
-        Tool = Character:FindFirstChild(ItemName)  
-    end  
+if not Tool then
+Tool = Character:FindFirstChild(ItemName)
+end
 
-    if Tool and Tool:IsA("Tool") then  
-        pcall(function()  
-            Humanoid:EquipTool(Tool)  
-        end)  
+if Tool and Tool:IsA("Tool") then
+pcall(function()
+Humanoid:EquipTool(Tool)
+end)
 
-        task.wait(0.3)  
+task.wait(0.3)      
 
-        local Success, Result = pcall(function()  
-            return Inventory:InvokeServer(  
-                "Add",  
-                ItemName,  
-                1  
-            )  
-        end)  
+local Success, Result = pcall(function()      
+    return Inventory:InvokeServer(      
+        "Add",      
+        ItemName,      
+        1      
+    )      
+end)      
 
-        if Success then  
-            print("Armazenamento solicitado:", ItemName, Result)  
-        else  
-            warn("Erro ao armazenar:", ItemName, Result)  
-        end  
+if Success then      
+    print("Armazenamento solicitado:", ItemName, Result)      
+else      
+    warn("Erro ao armazenar:", ItemName, Result)      
+end      
 
-        task.wait(0.3)  
-    end  
+task.wait(0.3)
+
+end
+
 end
 
 end
@@ -445,20 +483,22 @@ if StorageRunning then
 return
 end
 
-StorageRunning = true  
+StorageRunning = true
 
-task.spawn(function()  
-    while AutoStorage do  
-        local Success, Error = pcall(AutoStore)  
+task.spawn(function()
+while AutoStorage do
+local Success, Error = pcall(AutoStore)
 
-        if not Success then  
-            warn("Erro no Auto Storage:", Error)  
-        end  
+if not Success then
+warn("Erro no Auto Storage:", Error)
+end
 
-        task.wait(2)  
-    end  
+task.wait(2)
 
-    StorageRunning = false  
+end
+
+StorageRunning = false
+
 end)
 
 end
@@ -468,12 +508,13 @@ Title = "Auto Storage",
 Description = "Guarda automaticamente os itens no inventário",
 Default = false,
 
-Callback = function(Value)  
-    AutoStorage = Value  
+Callback = function(Value)
+AutoStorage = Value
 
-    if Value then  
-        StartAutoStorage()  
-    end  
+if Value then
+StartAutoStorage()
+end
+
 end
 
 })
@@ -490,20 +531,20 @@ local Success, Original = pcall(function()
 return Object[Property]
 end)
 
-if not Success then  
-    return  
-end  
+if not Success then
+return
+end
 
-if not OriginalProperties[Object] then  
-    OriginalProperties[Object] = {}  
-end  
+if not OriginalProperties[Object] then
+OriginalProperties[Object] = {}
+end
 
-if OriginalProperties[Object][Property] == nil then  
-    OriginalProperties[Object][Property] = Original  
-end  
+if OriginalProperties[Object][Property] == nil then
+OriginalProperties[Object][Property] = Original
+end
 
-pcall(function()  
-    Object[Property] = Value  
+pcall(function()
+Object[Property] = Value
 end)
 
 end
@@ -513,39 +554,41 @@ if not DiminuiGrafico then
 return
 end
 
-if Object:IsA("ParticleEmitter")  
-or Object:IsA("Trail")  
-or Object:IsA("Beam")  
-or Object:IsA("Fire")  
-or Object:IsA("Smoke")  
-or Object:IsA("Sparkles")  
-or Object:IsA("PostEffect") then  
+if Object:IsA("ParticleEmitter")
+or Object:IsA("Trail")
+or Object:IsA("Beam")
+or Object:IsA("Fire")
+or Object:IsA("Smoke")
+or Object:IsA("Sparkles")
+or Object:IsA("PostEffect") then
 
-    SaveAndSet(Object, "Enabled", false)  
-end  
+SaveAndSet(Object, "Enabled", false)
 
-if Object:IsA("BasePart") then  
-    SaveAndSet(Object, "CastShadow", false)  
-    SaveAndSet(Object, "Reflectance", 0)  
+end
 
-    SaveAndSet(  
-        Object,  
-        "Material",  
-        Enum.Material.SmoothPlastic  
-    )  
-end  
+if Object:IsA("BasePart") then
+SaveAndSet(Object, "CastShadow", false)
+SaveAndSet(Object, "Reflectance", 0)
 
-if Object:IsA("Decal")  
-or Object:IsA("Texture") then  
-    SaveAndSet(Object, "Transparency", 1)  
-end  
+SaveAndSet(
+Object,
+"Material",
+Enum.Material.SmoothPlastic
+)
 
-if Object:IsA("MeshPart") then  
-    SaveAndSet(  
-        Object,  
-        "RenderFidelity",  
-        Enum.RenderFidelity.Performance  
-    )  
+end
+
+if Object:IsA("Decal")
+or Object:IsA("Texture") then
+SaveAndSet(Object, "Transparency", 1)
+end
+
+if Object:IsA("MeshPart") then
+SaveAndSet(
+Object,
+"RenderFidelity",
+Enum.RenderFidelity.Performance
+)
 end
 
 end
@@ -555,30 +598,32 @@ SaveAndSet(Lighting, "GlobalShadows", false)
 SaveAndSet(Lighting, "EnvironmentDiffuseScale", 0)
 SaveAndSet(Lighting, "EnvironmentSpecularScale", 0)
 
-local Terrain = Workspace:FindFirstChildOfClass("Terrain")  
+local Terrain = Workspace:FindFirstChildOfClass("Terrain")
 
-if Terrain then  
-    SaveAndSet(Terrain, "Decoration", false)  
-end  
+if Terrain then
+SaveAndSet(Terrain, "Decoration", false)
+end
 
-local Objects = Workspace:GetDescendants()  
+local Objects = Workspace:GetDescendants()
 
-for Index, Object in ipairs(Objects) do  
-    OptimizeObject(Object)  
+for Index, Object in ipairs(Objects) do
+OptimizeObject(Object)
 
-    if Index % 100 == 0 then  
-        task.wait()  
-    end  
-end  
+if Index % 100 == 0 then
+task.wait()
+end
 
-local LightingObjects = Lighting:GetDescendants()  
+end
 
-for Index, Object in ipairs(LightingObjects) do  
-    OptimizeObject(Object)  
+local LightingObjects = Lighting:GetDescendants()
 
-    if Index % 100 == 0 then  
-        task.wait()  
-    end  
+for Index, Object in ipairs(LightingObjects) do
+OptimizeObject(Object)
+
+if Index % 100 == 0 then
+task.wait()
+end
+
 end
 
 end
@@ -615,22 +660,23 @@ Title = "Diminui gráfico",
 Description = "Reduz efeitos, sombras, texturas e detalhes visuais",
 Default = false,
 
-Callback = function(Value)  
-    DiminuiGrafico = Value  
+Callback = function(Value)
+DiminuiGrafico = Value
 
-    if Value then  
-        ActivatePerformance()  
-    else  
-        RestorePerformance()  
-    end  
+if Value then
+ActivatePerformance()
+else
+RestorePerformance()
+end
 
-    Fluent:Notify({  
-        Title = "Desempenho",  
-        Content = Value  
-            and "Diminui gráfico ativado!"  
-            or "Gráficos restaurados!",  
-        Duration = 3  
-    })  
+Fluent:Notify({
+Title = "Desempenho",
+Content = Value
+and "Diminui gráfico ativado!"
+or "Gráficos restaurados!",
+Duration = 3
+})
+
 end
 
 })
@@ -652,7 +698,7 @@ InterfaceManager:BuildInterfaceSection(SettingsTab)
 Window:SelectTab(ChestTab)
 
 Fluent:Notify({
-Title = "Farm de baú",
-Content = "Interface carregada com sucesso!",
+Title = "WorldFarm",
+Content = "Interface carregada",
 Duration = 4
 })
