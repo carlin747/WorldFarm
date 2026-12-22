@@ -168,32 +168,13 @@ Title = "Settings",
 Icon = "settings"
 })
 --==================================================
--- SERVER HOP - FLUENT
+-- SERVER HOP
 --==================================================
 
 local TeleportService = game:GetService("TeleportService")
 
-local ServerHopEnabled = false
+local ServerHop = false
 local ServerHopRunning = false
-
-local function HasChest()
-    for Number = 1, 18 do
-        local Chest = DropFolder:FindFirstChild(tostring(Number))
-
-        if Chest then
-            local Prompt = Chest:FindFirstChildWhichIsA(
-                "ProximityPrompt",
-                true
-            )
-
-            if Prompt and Prompt.Enabled then
-                return true
-            end
-        end
-    end
-
-    return false
-end
 
 local function StartServerHop()
     if ServerHopRunning then return end
@@ -201,27 +182,23 @@ local function StartServerHop()
     ServerHopRunning = true
 
     task.spawn(function()
-        while ServerHopEnabled do
-            if not HasChest() then
-                Fluent:Notify({
-                    Title = "ServerHop",
-                    Content = "Nenhum baú encontrado!",
-                    Duration = 3
-                })
+        while ServerHop do
+            Fluent:Notify({
+                Title = "ServerHop",
+                Content = "Procurando uma nova sessão...",
+                Duration = 3
+            })
 
-                local Success, Error = pcall(function()
-                    TeleportService:Teleport(game.PlaceId, Player)
-                end)
+            local Success, Error = pcall(function()
+                TeleportService:Teleport(game.PlaceId, Player)
+            end)
 
-                if not Success then
-                    warn(Error)
-                    task.wait(5)
-                else
-                    break
-                end
+            if Success then
+                break
             end
 
-            task.wait(2)
+            warn("Falha no ServerHop:", Error)
+            task.wait(5)
         end
 
         ServerHopRunning = false
@@ -230,11 +207,11 @@ end
 
 ChestTab:AddToggle("ServerHop", {
     Title = "ServerHop",
-    Description = "Verifica os baús e troca de servidor quando não houver nenhum.",
+    Description = "Solicita entrada em outra sessão.",
     Default = false,
 
     Callback = function(Value)
-        ServerHopEnabled = Value
+        ServerHop = Value
 
         if Value then
             StartServerHop()
