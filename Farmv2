@@ -601,6 +601,7 @@ end
 
 })
 
+
 --==================================================
 -- SAVE MANAGER - WORLDFARM
 --==================================================
@@ -616,8 +617,11 @@ SaveManager:IgnoreThemeSettings()
 SaveManager:BuildConfigSection(SettingsTab)
 InterfaceManager:BuildInterfaceSection(SettingsTab)
 
--- Carregar configurações salvas
-SaveManager:LoadAutoloadConfig()
+-- AUTLOAD
+task.defer(function()
+    task.wait(1)
+    SaveManager:LoadAutoloadConfig()
+end)
 
 --==================================================
 -- FINALIZAÇÃO
