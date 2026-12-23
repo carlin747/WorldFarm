@@ -349,53 +349,43 @@ end
 
 local AutoStorage = false
 local StorageRunning = false
+local IsStorageBusy = false
 
 local function AutoStore()
-local Character = Player.Character
-or Player.CharacterAdded:Wait()
+    if IsStorageBusy then return end
+    IsStorageBusy = true
 
-local Humanoid = Character:WaitForChild("Humanoid")
-local Backpack = Player:WaitForChild("Backpack")
+    local Success, Error = xpcall(function()
+        local Character = Player.Character
+            or Player.CharacterAdded:Wait()
 
-for _, ItemData in ipairs(ItemsFolder:GetChildren()) do
-if not AutoStorage then
-break
-end
+        local Humanoid = Character:WaitForChild("Humanoid")
+        local Backpack = Player:WaitForChild("Backpack")
 
-local ItemName = ItemData.Name
-local Tool = Backpack:FindFirstChild(ItemName)
+        for _, ItemData in ipairs(ItemsFolder:GetChildren()) do
+            if not AutoStorage then
+                break
+            end
 
-if not Tool then
-Tool = Character:FindFirstChild(ItemName)
-end
+            local ItemName = ItemData.Name
+            local Tool = Backpack:FindFirstChild(ItemName)
+                or Character:FindFirstChild(ItemName)
 
-if Tool and Tool:IsA("Tool") then
-pcall(function()
-Humanoid:EquipTool(Tool)
-end)
+            if Tool and Tool:IsA("Tool") then
+                Humanoid:EquipTool(Tool)
+                task.wait(0.3)
 
-task.wait(0.3)      
+                Inventory:InvokeServer("Add", ItemName, 1)
+                task.wait(0.3)
+            end
+        end
+    end, debug.traceback)
 
-local Success, Result = pcall(function()      
-    return Inventory:InvokeServer(      
-        "Add",      
-        ItemName,      
-        1      
-    )      
-end)      
+    IsStorageBusy = false
 
-if Success then      
-    print("Armazenamento solicitado:", ItemName, Result)      
-else      
-    warn("Erro ao armazenar:", ItemName, Result)      
-end      
-
-task.wait(0.3)
-
-end
-
-end
-
+    if not Success then
+        warn("Erro no AutoStorage:", Error)
+    end
 end
 
 local function StartAutoStorage()
