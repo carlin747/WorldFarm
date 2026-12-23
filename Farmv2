@@ -513,124 +513,54 @@ ChestTab:AddToggle("FarmLeviathor", {
 })
 
 --==================================================
--- SELETOR DE TOOLS
+-- AUTO TOOL
 --==================================================
 
-local SelectedTool = nil
+local AutoToolEnabled = false
+local AutoToolRunning = false
 
-local ToolDropdown = SettingsTab:AddDropdown("ToolSelector", {
-    Title = "Selecione sua spec ou outra coisa",
-    Description = "Escolha uma spec do seu inventário",
-    Values = {},
-    Multi = false,
-    Default = nil,
+local function StartAutoTool()
+    if AutoToolRunning then return end
+    AutoToolRunning = true
+
+    task.spawn(function()
+        while AutoToolEnabled do
+            local Character = Player.Character
+            local Backpack = Player:FindFirstChild("Backpack")
+
+            if Character and Backpack then
+                local Humanoid = Character:FindFirstChildOfClass("Humanoid")
+                local EquippedTool = Character:FindFirstChildOfClass("Tool")
+
+                if Humanoid and not EquippedTool then
+                    local Tool = Backpack:FindFirstChildOfClass("Tool")
+
+                    if Tool then
+                        Humanoid:EquipTool(Tool)
+                    end
+                end
+            end
+
+            task.wait(0.1)
+        end
+
+        AutoToolRunning = false
+    end)
+end
+
+SettingsTab:AddToggle("AutoTool", {
+    Title = "Auto Tool",
+    Description = "Equipa novamente quando o jogador retirar a Tool",
+    Default = false,
 
     Callback = function(Value)
-        SelectedTool = Value
-    end
-})
+        AutoToolEnabled = Value
 
-local function GetAvailableTools()
-    local Tools = {}
-    local Found = {}
-
-    local Backpack = Player:FindFirstChild("Backpack")
-    local Character = Player.Character
-
-    local function Search(Container)
-        if not Container then return end
-
-        for _, Object in ipairs(Container:GetChildren()) do
-            if Object:IsA("Tool") and not Found[Object.Name] then
-                Found[Object.Name] = true
-                table.insert(Tools, Object.Name)
-            end
+        if Value then
+            StartAutoTool()
         end
     end
-
-    Search(Backpack)
-    Search(Character)
-
-    table.sort(Tools)
-
-    return Tools
-end
-
-local function RefreshTools()
-    local Tools = GetAvailableTools()
-
-    ToolDropdown:SetValues(Tools)
-
-    if SelectedTool and not table.find(Tools, SelectedTool) then
-        SelectedTool = nil
-    end
-
-    Fluent:Notify({
-        Title = "Seletor de spec",
-        Content = #Tools > 0
-            and (#Tools .. " Tools encontradas!")
-            or "Nenhuma spec encontrada.",
-        Duration = 3
-    })
-end
-
-SettingsTab:AddButton({
-    Title = "Refresh",
-    Description = "Atualiza as spec do inventário",
-
-    Callback = function()
-        RefreshTools()
-    end
 })
-
-SettingsTab:AddButton({
-    Title = "Equipar sua spec ou outra coisa",
-    Description = "Equipa a spec selecionada",
-
-    Callback = function()
-        if not SelectedTool then
-            Fluent:Notify({
-                Title = "Seletor",
-                Content = "Selecione uma Spec primeiro.",
-                Duration = 3
-            })
-            return
-        end
-
-        local Character = Player.Character
-        local Backpack = Player:FindFirstChild("Backpack")
-
-        if not Character or not Backpack then return end
-
-        local Humanoid = Character:FindFirstChildOfClass("Humanoid")
-
-        if not Humanoid then return end
-
-        local Tool = Backpack:FindFirstChild(SelectedTool)
-            or Character:FindFirstChild(SelectedTool)
-
-        if not Tool or not Tool:IsA("Tool") then
-            Fluent:Notify({
-                Title = "Seletor",
-                Content = "Essa Spec não está mais disponível.",
-                Duration = 3
-            })
-            RefreshTools()
-            return
-        end
-
-        Humanoid:EquipTool(Tool)
-
-        Fluent:Notify({
-            Title = "Seletor",
-            Content = SelectedTool .. " equipada!",
-            Duration = 3
-        })
-    end
-})
-
--- Atualização inicial
-RefreshTools()
 
 --==================================================
 -- AUTO SKILLS (Z, X, C, V, B, N, M)
