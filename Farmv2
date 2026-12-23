@@ -513,54 +513,138 @@ ChestTab:AddToggle("FarmLeviathor", {
 })
 
 --==================================================
--- AUTO TOOL
+-- SELETOR DE TOOLS + AUTO EQUIPAR
 --==================================================
 
-local AutoToolEnabled = false
-local AutoToolRunning = false
+local SelectedTool = nil
+local AutoEquipEnabled = false
+local AutoEquipRunning = false
 
-local function StartAutoTool()
-    if AutoToolRunning then return end
-    AutoToolRunning = true
+local function GetAvailableTools()
+    local Tools = {}
+    local Found = {}
+
+    local Backpack = Player:FindFirstChild("Backpack")
+    local Character = Player.Character
+
+    local function Search(Container)
+        if not Container then return end
+
+        for _, Object in ipairs(Container:GetChildren()) do
+            if Object:IsA("Tool") and not Found[Object.Name] then
+                Found[Object.Name] = true
+                table.insert(Tools, Object.Name)
+            end
+        end
+    end
+
+    Search(Backpack)
+    Search(Character)
+
+    table.sort(Tools)
+    return Tools
+end
+
+local ToolDropdown = SettingsTab:AddDropdown("ToolSelector", {
+    Title = "Selecione sua Tool",
+    Description = "Escolha qual Tool deseja automatizar",
+    Values = {},
+    Multi = false,
+    Default = nil,
+
+    Callback = function(Value)
+        SelectedTool = Value
+    end
+})
+
+local function RefreshTools()
+    local Tools = GetAvailableTools()
+
+    ToolDropdown:SetValues(Tools)
+
+    if SelectedTool and not table.find(Tools, SelectedTool) then
+        SelectedTool = nil
+    end
+
+    Fluent:Notify({
+        Title = "Seletor de Tools",
+        Content = #Tools > 0
+            and (#Tools .. " Tools encontradas!")
+            or "Nenhuma Tool encontrada.",
+        Duration = 3
+    })
+end
+
+SettingsTab:AddButton({
+    Title = "Refresh",
+    Description = "Atualiza as Tools disponíveis",
+
+    Callback = function()
+        RefreshTools()
+    end
+})
+
+SettingsTab:AddButton({
+    Title = "Equipar Tool selecionada",
+
+    Callback = function()
+        if not SelectedTool then return end
+
+        local Character = Player.Character
+        local Backpack = Player:FindFirstChild("Backpack")
+
+        if not Character or not Backpack then return end
+
+        local Humanoid = Character:FindFirstChildOfClass("Humanoid")
+        local Tool = Backpack:FindFirstChild(SelectedTool)
+
+        if Humanoid and Tool and Tool:IsA("Tool") then
+            Humanoid:EquipTool(Tool)
+        end
+    end
+})
+
+local function StartAutoEquip()
+    if AutoEquipRunning then return end
+    AutoEquipRunning = true
 
     task.spawn(function()
-        while AutoToolEnabled do
+        while AutoEquipEnabled do
             local Character = Player.Character
             local Backpack = Player:FindFirstChild("Backpack")
 
-            if Character and Backpack then
+            if Character and Backpack and SelectedTool then
                 local Humanoid = Character:FindFirstChildOfClass("Humanoid")
-                local EquippedTool = Character:FindFirstChildOfClass("Tool")
+                local Equipped = Character:FindFirstChild(SelectedTool)
+                local Tool = Backpack:FindFirstChild(SelectedTool)
 
-                if Humanoid and not EquippedTool then
-                    local Tool = Backpack:FindFirstChildOfClass("Tool")
-
-                    if Tool then
-                        Humanoid:EquipTool(Tool)
-                    end
+                if Humanoid and not Equipped and Tool then
+                    Humanoid:EquipTool(Tool)
                 end
             end
 
             task.wait(0.1)
         end
 
-        AutoToolRunning = false
+        AutoEquipRunning = false
     end)
 end
 
-SettingsTab:AddToggle("AutoTool", {
-    Title = "Auto Tool",
-    Description = "Equipa novamente quando o jogador retirar a Tool",
+SettingsTab:AddToggle("AutoEquip", {
+    Title = "Auto Equipar",
+    Description = "Reequipa automaticamente a Tool selecionada",
     Default = false,
 
     Callback = function(Value)
-        AutoToolEnabled = Value
+        AutoEquipEnabled = Value
 
         if Value then
-            StartAutoTool()
+            StartAutoEquip()
         end
     end
 })
+
+RefreshTools()
 
 --==================================================
 -- AUTO SKILLS (Z, X, C, V, B, N, M)
