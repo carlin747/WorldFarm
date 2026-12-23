@@ -500,7 +500,7 @@ end
 
 ChestTab:AddToggle("FarmLeviathor", {
     Title = "Farm Leviathor [World Boss]",
-    Description = "Ativa ou para o posicionamento acima do boss",
+    Description = "Obs: Voce só e teleportado pra cima dele para nao levar dano",
     Default = false,
 
     Callback = function(Value)
@@ -519,8 +519,8 @@ ChestTab:AddToggle("FarmLeviathor", {
 local SelectedTool = nil
 
 local ToolDropdown = SettingsTab:AddDropdown("ToolSelector", {
-    Title = "Selecione sua Sword ou outra coisa",
-    Description = "Escolha uma Tool do seu inventário",
+    Title = "Selecione sua spec ou outra coisa",
+    Description = "Escolha uma spec do seu inventário",
     Values = {},
     Multi = false,
     Default = nil,
@@ -566,17 +566,17 @@ local function RefreshTools()
     end
 
     Fluent:Notify({
-        Title = "Seletor de Tools",
+        Title = "Seletor de spec",
         Content = #Tools > 0
             and (#Tools .. " Tools encontradas!")
-            or "Nenhuma Tool encontrada.",
+            or "Nenhuma spec encontrada.",
         Duration = 3
     })
 end
 
 SettingsTab:AddButton({
     Title = "Refresh",
-    Description = "Atualiza as Tools do Backpack e Character",
+    Description = "Atualiza as spec do inventário",
 
     Callback = function()
         RefreshTools()
@@ -584,8 +584,8 @@ SettingsTab:AddButton({
 })
 
 SettingsTab:AddButton({
-    Title = "Equipar Tool",
-    Description = "Equipa a Tool selecionada",
+    Title = "Equipar sua spec ou outra coisa",
+    Description = "Equipa a spec selecionada",
 
     Callback = function()
         if not SelectedTool then
@@ -631,6 +631,48 @@ SettingsTab:AddButton({
 
 -- Atualização inicial
 RefreshTools()
+--==================================================
+-- AUTO SKILLS - FLUENT
+--==================================================
+
+local SkillList = {
+    {Name = "Z", Key = "Z"},
+    {Name = "X", Key = "X"},
+    {Name = "C", Key = "C"},
+    {Name = "V", Key = "V"},
+    {Name = "B", Key = "B"},
+    {Name = "N", Key = "N"},
+    {Name = "M", Key = "M"},
+    {Name = "Auto Haku", Key = "Haki"},
+    {Name = "Auto Ken", Key = "Ken"},
+    {Name = "Auto Hao", Key = "Hao"},
+    {Name = "Auto Heal", Key = "Heal"}
+}
+
+local SkillToggles = {}
+
+for _, Skill in ipairs(SkillList) do
+    local Attribute = "AS_" .. Skill.Key
+
+    SkillToggles[Skill.Key] = SettingsTab:AddToggle(
+        "AutoSkill_" .. Skill.Key,
+        {
+            Title = Skill.Name,
+            Description = "Controlar " .. Skill.Name,
+            Default = Player:GetAttribute(Attribute) == true,
+
+            Callback = function(Value)
+                print(Skill.Name, Value and "ON" or "OFF")
+            end
+        }
+    )
+
+    Player:GetAttributeChangedSignal(Attribute):Connect(function()
+        local CurrentState = Player:GetAttribute(Attribute) == true
+
+        SkillToggles[Skill.Key]:SetValue(CurrentState)
+    end)
+end
 
 --==================================================
 -- DIMINUI GRÁFICO
