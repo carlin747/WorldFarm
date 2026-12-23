@@ -610,20 +610,22 @@ local function StartAutoEquip()
 
     task.spawn(function()
         while AutoEquipEnabled do
-            local Character = Player.Character
-            local Backpack = Player:FindFirstChild("Backpack")
+            if not IsStorageBusy then
+                local Character = Player.Character
+                local Backpack = Player:FindFirstChild("Backpack")
 
-            if Character and Backpack and SelectedTool then
-                local Humanoid = Character:FindFirstChildOfClass("Humanoid")
-                local Equipped = Character:FindFirstChild(SelectedTool)
-                local Tool = Backpack:FindFirstChild(SelectedTool)
+                if Character and Backpack and SelectedTool then
+                    local Humanoid = Character:FindFirstChildOfClass("Humanoid")
+                    local Equipped = Character:FindFirstChild(SelectedTool)
+                    local Tool = Backpack:FindFirstChild(SelectedTool)
 
-                if Humanoid and not Equipped and Tool then
-                    Humanoid:EquipTool(Tool)
+                    if Humanoid and not Equipped and Tool then
+                        Humanoid:EquipTool(Tool)
+                    end
                 end
             end
 
-            task.wait(0.1)
+            task.wait(1)
         end
 
         AutoEquipRunning = false
