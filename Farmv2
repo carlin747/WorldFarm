@@ -631,47 +631,52 @@ SettingsTab:AddButton({
 
 -- Atualização inicial
 RefreshTools()
+
 --==================================================
--- AUTO SKILLS - FLUENT
+-- AUTO SKILLS (Z, X, C, V, B, N, M)
 --==================================================
 
-local SkillList = {
-    {Name = "Z", Key = "Z"},
-    {Name = "X", Key = "X"},
-    {Name = "C", Key = "C"},
-    {Name = "V", Key = "V"},
-    {Name = "B", Key = "B"},
-    {Name = "N", Key = "N"},
-    {Name = "M", Key = "M"},
-    {Name = "Auto Haku", Key = "Haki"},
-    {Name = "Auto Ken", Key = "Ken"},
-    {Name = "Auto Hao", Key = "Hao"},
-    {Name = "Auto Heal", Key = "Heal"}
+local VirtualInputManager =
+    game:GetService("VirtualInputManager")
+
+local AutoSkills = {
+    "Z", "X", "C", "V", "B", "N", "M"
 }
 
-local SkillToggles = {}
+local SkillEnabled = {}
+local SkillInterval = 1
 
-for _, Skill in ipairs(SkillList) do
-    local Attribute = "AS_" .. Skill.Key
+for _, KeyName in ipairs(AutoSkills) do
 
-    SkillToggles[Skill.Key] = SettingsTab:AddToggle(
-        "AutoSkill_" .. Skill.Key,
-        {
-            Title = Skill.Name,
-            Description = "Controlar " .. Skill.Name,
-            Default = Player:GetAttribute(Attribute) == true,
+    SettingsTab:AddToggle("AutoSkill_" .. KeyName, {
+        Title = "Auto " .. KeyName,
+        Default = false,
 
-            Callback = function(Value)
-                print(Skill.Name, Value and "ON" or "OFF")
+        Callback = function(Value)
+            SkillEnabled[KeyName] = Value
+
+            if Value then
+                task.spawn(function()
+                    while SkillEnabled[KeyName] do
+                        local KeyCode =
+                            Enum.KeyCode[KeyName]
+
+                        VirtualInputManager:SendKeyEvent(
+                            true, KeyCode, false, game
+                        )
+
+                        task.wait(0.1)
+
+                        VirtualInputManager:SendKeyEvent(
+                            false, KeyCode, false, game
+                        )
+
+                        task.wait(SkillInterval)
+                    end
+                end)
             end
-        }
-    )
-
-    Player:GetAttributeChangedSignal(Attribute):Connect(function()
-        local CurrentState = Player:GetAttribute(Attribute) == true
-
-        SkillToggles[Skill.Key]:SetValue(CurrentState)
-    end)
+        end
+    })
 end
 
 --==================================================
