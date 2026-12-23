@@ -591,7 +591,7 @@ SettingsTab:AddButton({
         if not SelectedTool then
             Fluent:Notify({
                 Title = "Seletor",
-                Content = "Selecione uma Tool primeiro.",
+                Content = "Selecione uma Spec primeiro.",
                 Duration = 3
             })
             return
@@ -612,7 +612,7 @@ SettingsTab:AddButton({
         if not Tool or not Tool:IsA("Tool") then
             Fluent:Notify({
                 Title = "Seletor",
-                Content = "Essa Tool não está mais disponível.",
+                Content = "Essa Spec não está mais disponível.",
                 Duration = 3
             })
             RefreshTools()
