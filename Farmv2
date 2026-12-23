@@ -440,6 +440,79 @@ end
 })
 
 --==================================================
+-- FARM LEVIATHOR
+--==================================================
+
+local BossFolder = Workspace
+    :WaitForChild("World")
+    :WaitForChild("Map")
+    :WaitForChild("Boss Spawn")
+    :WaitForChild("Summons")
+
+local BossName = "Leviathor [World Boss]"
+
+local Altura = 15
+local Distancia = 8
+
+local BossConnection = nil
+
+local function EncontrarBoss()
+    return BossFolder:FindFirstChild(BossName, true)
+end
+
+local function PararFarmLeviathor()
+    if BossConnection then
+        BossConnection:Disconnect()
+        BossConnection = nil
+    end
+end
+
+local function IniciarFarmLeviathor()
+    if BossConnection then return end
+
+    BossConnection = RunService.Heartbeat:Connect(function()
+        local Boss = EncontrarBoss()
+        local Character = Player.Character
+
+        if not Boss or not Boss:IsA("Model") then return end
+        if not Character then return end
+
+        local Root = Character:FindFirstChild("HumanoidRootPart")
+        local BossRoot = Boss.PrimaryPart
+            or Boss:FindFirstChildWhichIsA("BasePart", true)
+
+        if not Root or not BossRoot then return end
+
+        local Posicao = BossRoot.Position + Vector3.new(
+            0,
+            Altura,
+            Distancia
+        )
+
+        Root.AssemblyLinearVelocity = Vector3.zero
+
+        Root.CFrame = CFrame.lookAt(
+            Posicao,
+            BossRoot.Position
+        )
+    end)
+end
+
+ChestTab:AddToggle("FarmLeviathor", {
+    Title = "Farm Leviathor [World Boss]",
+    Description = "Ativa ou para o posicionamento acima do boss",
+    Default = false,
+
+    Callback = function(Value)
+        if Value then
+            IniciarFarmLeviathor()
+        else
+            PararFarmLeviathor()
+        end
+    end
+})
+
+--==================================================
 -- DIMINUI GRÁFICO
 --==================================================
 
