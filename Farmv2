@@ -448,6 +448,9 @@ end
 --==================================================
 
 -- MODO DA DUNGEON
+local AutoModeDungeon = false
+local ModeLoopId = 0
+
 DungeonTab:AddDropdown("DungeonMode", {
     Title = "Modo da Dungeon",
     Values = {"Normal", "Infinity"},
@@ -455,7 +458,33 @@ DungeonTab:AddDropdown("DungeonMode", {
 
     Callback = function(Value)
         DungeonMode = Value
-        EnviarDungeonVote(Value)
+    end
+})
+
+-- AUTO MODE
+DungeonTab:AddToggle("AutoModeDungeon", {
+    Title = "Auto Mode",
+    Default = AutoModeDungeon,
+
+    Callback = function(Value)
+        AutoModeDungeon = Value
+        ModeLoopId += 1 -- encerra o loop anterior
+
+        if not Value then
+            return
+        end
+
+        local MeuId = ModeLoopId
+
+        task.spawn(function()
+            while AutoModeDungeon and MeuId == ModeLoopId do
+                if EncontrarInimigos() then
+                    EnviarDungeonVote(DungeonMode)
+                end
+
+                task.wait(3)
+            end
+        end)
     end
 })
 
