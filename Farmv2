@@ -429,10 +429,8 @@ end
 
 })
 
+- farm leviathan..
 
---==================================================
--- AUTO SAFE + TELEPORT + ORBIT LEVIATHOR
---==================================================
 
 local BossFolder = Workspace
     :WaitForChild("World")
@@ -448,9 +446,7 @@ local IslandFolder = Workspace
 local BossName = "Leviathor [World Boss]"
 local IslandName = "Starter Island"
 
---==================================================
--- CONFIGURAÇÕES
---==================================================
+- configurações 
 
 local SafeHealthPercent = 50
 local ReturnHealthPercent = 90
@@ -460,9 +456,7 @@ local OrbitHeight = 15
 local OrbitRadius = 8
 local OrbitSpeed = 1.5
 
---==================================================
 -- ESTADO
---==================================================
 
 local AutoSafeEnabled = false
 local AutoSafeConnection = nil
