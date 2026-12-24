@@ -150,15 +150,19 @@ Title = "Farmzin",
 Icon = "box"
 })
 
+
+--==================================================
 -- FARM DE DUNGEON
+--==================================================
 
-local DungeonTab = DungeonTab
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local DungeonFolder = game:GetService("ReplicatedStorage"):WaitForChild("Dungeon")
-local DungeonVote = DungeonFolder:WaitForChild("Vote")
-
-local DungeonArena = workspace:WaitForChild("DungeonArena_1")
-local DungeonEnemies = DungeonArena:WaitForChild("DungeonEnemies")
+local LocalPlayer = Players.LocalPlayer
+local DungeonVote = ReplicatedStorage
+    :WaitForChild("Dungeon")
+    :WaitForChild("Vote")
 
 -- CONFIGURAÇÕES
 
@@ -174,10 +178,23 @@ local OrbitHeight = 20
 local OrbitRadius = 18
 local OrbitSpeed = 1.5
 
--- LOCALIZAR ROOT
+-- LOCALIZAR INIMIGOS
+-- Não utiliza WaitForChild na Arena.
+
+local function EncontrarDungeonEnemies()
+    local Arena = workspace:FindFirstChild("DungeonArena_1")
+
+    if not Arena then
+        return nil
+    end
+
+    return Arena:FindFirstChild("DungeonEnemies")
+end
+
+-- LOCALIZAR PERSONAGEM
 
 local function GetDungeonRoot()
-    local Character = Player.Character
+    local Character = LocalPlayer.Character
 
     if not Character then
         return nil
@@ -189,10 +206,16 @@ end
 -- CENTRO DOS INIMIGOS
 
 local function GetDungeonCenter()
+    local EnemiesFolder = EncontrarDungeonEnemies()
+
+    if not EnemiesFolder then
+        return nil
+    end
+
     local Total = Vector3.zero
     local Count = 0
 
-    for _, Enemy in ipairs(DungeonEnemies:GetChildren()) do
+    for _, Enemy in ipairs(EnemiesFolder:GetChildren()) do
         if Enemy:IsA("Model") then
             local Root = Enemy.PrimaryPart
                 or Enemy:FindFirstChild("HumanoidRootPart")
@@ -255,7 +278,7 @@ local function IniciarDungeonOrbit()
     end)
 end
 
--- CONTROLES DA INTERFACE
+-- SELEÇÃO DE MODO
 
 DungeonTab:AddDropdown("DungeonMode", {
     Title = "Modo da Dungeon",
@@ -266,6 +289,8 @@ DungeonTab:AddDropdown("DungeonMode", {
         DungeonMode = Value
     end
 })
+
+-- ALTURA
 
 DungeonTab:AddSlider("DungeonOrbitHeight", {
     Title = "Altura do voo",
@@ -279,6 +304,8 @@ DungeonTab:AddSlider("DungeonOrbitHeight", {
     end
 })
 
+-- DISTÂNCIA
+
 DungeonTab:AddSlider("DungeonOrbitRadius", {
     Title = "Distância dos inimigos",
     Default = 18,
@@ -291,8 +318,10 @@ DungeonTab:AddSlider("DungeonOrbitRadius", {
     end
 })
 
+-- VELOCIDADE
+
 DungeonTab:AddSlider("DungeonOrbitSpeed", {
-    Title = "Velocidade da rotação",
+    Title = "Velocidade da rotação ( do seu boneco)",
     Default = 15,
     Min = 1,
     Max = 50,
@@ -302,6 +331,8 @@ DungeonTab:AddSlider("DungeonOrbitSpeed", {
         OrbitSpeed = Value / 10
     end
 })
+
+-- QUANTIDADE DE SKIP
 
 DungeonTab:AddSlider("SkipQuantidade", {
     Title = "Quantidade de Skip",
@@ -315,6 +346,8 @@ DungeonTab:AddSlider("SkipQuantidade", {
     end
 })
 
+-- LIMITE DE WAVE
+
 DungeonTab:AddInput("WaveLimite", {
     Title = "Parar na Wave",
     Default = "50",
@@ -327,10 +360,11 @@ DungeonTab:AddInput("WaveLimite", {
     end
 })
 
--- VOTAÇÃO DE MODO
+-- SELECIONAR MODO
 
 DungeonTab:AddButton({
     Title = "Selecionar modo",
+
     Callback = function()
         DungeonVote:FireServer(DungeonMode)
     end
@@ -339,7 +373,8 @@ DungeonTab:AddButton({
 -- SKIP MANUAL
 
 DungeonTab:AddButton({
-    Title = "Executar Skip",
+    Title = "Quantidade de Skip",
+
     Callback = function()
         DungeonVote:FireServer("Skip", SkipQuantidade)
     end
@@ -348,7 +383,8 @@ DungeonTab:AddButton({
 -- RETRY MANUAL
 
 DungeonTab:AddButton({
-    Title = "Retry",
+    Title = "Retornar",
+
     Callback = function()
         DungeonVote:FireServer("Retry")
     end
@@ -358,7 +394,7 @@ DungeonTab:AddButton({
 
 DungeonTab:AddToggle("FarmDungeon", {
     Title = "Farm Dungeon",
-    Description = "Ativa ou desativa o voo orbital.",
+    Description = "Ativa ou desativa o farm.",
     Default = false,
 
     Callback = function(Value)
@@ -383,6 +419,7 @@ DungeonTab:AddToggle("FarmDungeon", {
         end
     end
 })
+
 
 local SettingsTab = Window:AddTab({
 Title = "Configurações",
