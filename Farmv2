@@ -1,6 +1,4 @@
---==================================================
 -- Farm
---==================================================
 
 -- FLUENT
 local Fluent = loadstring(game:HttpGet(
@@ -15,9 +13,8 @@ local InterfaceManager = loadstring(game:HttpGet(
 "https://raw.githubusercontent.com/dawid-scripts/Fluent/master/Addons/InterfaceManager.lua"
 ))()
 
---==================================================
 -- SERVIÇOS
---==================================================
+
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -27,9 +24,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Player = Players.LocalPlayer
 
---==================================================
 -- PASTAS E REMOTES
---==================================================
 
 local DropFolder = Workspace
 :WaitForChild("Runtime")
@@ -46,9 +41,7 @@ local Inventory = RS
 :WaitForChild("RemoteFunctions")
 :WaitForChild("Inventory")
 
---==================================================
 -- JANELA FLUENT
---==================================================
 
 local Window = Fluent:CreateWindow({
 Title = "WorldFarm",
@@ -60,9 +53,7 @@ Theme = "Dark",
 MinimizeKey = Enum.KeyCode.LeftControl
 })
 
---==================================================
 -- ÍCONE FLUTUANTE
---==================================================
 
 local MinimizeButton = Instance.new("ImageButton")
 MinimizeButton.Name = "OpenInterface"
@@ -92,9 +83,7 @@ Border.Color = Color3.fromRGB(255, 255, 255)
 Border.Thickness = 2
 Border.Parent = MinimizeButton
 
---==================================================
 -- ARRASTAR ÍCONE
---==================================================
 
 local Dragging = false
 local DragStart = nil
@@ -139,9 +128,7 @@ end
 
 end)
 
---==================================================
 -- MINIMIZAR E RESTAURAR
---==================================================
 
 task.spawn(function()
 while not Fluent.Unloaded do
@@ -156,9 +143,7 @@ Window:Minimize()
 end
 end)
 
---==================================================
 -- ABAS
---==================================================
 
 local ChestTab = Window:AddTab({
 Title = "Farmzin",
@@ -169,9 +154,9 @@ local SettingsTab = Window:AddTab({
 Title = "Configurações",
 Icon = "settings"
 })
---==================================================
+
 -- AUTO BAÚ
---==================================================
+
 
 local AutoChest = false
 local ChestRunning = false
@@ -343,9 +328,7 @@ end
 
 })
 
---==================================================
 -- AUTO STORAGE
---==================================================
 
 local AutoStorage = false
 local StorageRunning = false
@@ -429,7 +412,7 @@ end
 
 })
 
-- farm leviathan..
+-- Farm Leviathan
 
 
 local BossFolder = Workspace
@@ -456,7 +439,7 @@ local OrbitHeight = 15
 local OrbitRadius = 8
 local OrbitSpeed = 1.5
 
--- ESTADO
+-- Estado
 
 local AutoSafeEnabled = false
 local AutoSafeConnection = nil
@@ -464,9 +447,8 @@ local AutoSafeConnection = nil
 local State = "OFF"
 local OrbitAngle = 0
 
---==================================================
+
 -- ENCONTRAR OBJETOS
---==================================================
 
 local function EncontrarBoss()
     return BossFolder:FindFirstChild(BossName, true)
@@ -486,9 +468,8 @@ local function GetRoot(Model)
         or Model:FindFirstChildWhichIsA("BasePart", true)
 end
 
---==================================================
+
 -- POSIÇÃO DA ILHA
---==================================================
 
 local function GetSafePosition()
     local Island = EncontrarIlha()
@@ -513,9 +494,7 @@ local function GetSafePosition()
     )
 end
 
---==================================================
 -- TELEPORTAR PARA A ILHA
---==================================================
 
 local function TeleportarIlha(Root)
     local Position = GetSafePosition()
@@ -531,9 +510,7 @@ local function TeleportarIlha(Root)
     return true
 end
 
---==================================================
 -- TELEPORTAR PARA O LEVIATHOR
---==================================================
 
 local function TeleportarBoss(Root)
     local Boss = EncontrarBoss()
@@ -577,9 +554,7 @@ local function PararAutoSafe()
     State = "OFF"
 end
 
---==================================================
 -- INICIAR SISTEMA
---==================================================
 
 local function IniciarAutoSafe()
 
@@ -696,9 +671,7 @@ local function IniciarAutoSafe()
     end)
 end
 
---==================================================
 -- SLIDER: VIDA PARA ZONA SEGURA
---==================================================
 
 ChestTab:AddSlider("SafeHealth", {
     Title = "Vida para Zona Segura (%)",
@@ -721,9 +694,7 @@ ChestTab:AddSlider("SafeHealth", {
     end
 })
 
---==================================================
 -- SLIDER: VIDA PARA RETORNAR
---==================================================
 
 ChestTab:AddSlider("ReturnHealth", {
     Title = "Vida para Retornar (%)",
@@ -746,9 +717,7 @@ ChestTab:AddSlider("ReturnHealth", {
     end
 })
 
---==================================================
 -- TOGGLE PRINCIPAL
---==================================================
 
 ChestTab:AddToggle("AutoSafeOrbit", {
     Title = "Farm leviathor",
@@ -782,7 +751,6 @@ ChestTab:AddToggle("AutoSafeOrbit", {
 
 
 -- SELETOR DE TOOLS + AUTO EQUIPAR
---==================================================
 
 local SelectedTool = nil
 local AutoEquipEnabled = false
@@ -916,9 +884,7 @@ SettingsTab:AddToggle("AutoEquip", {
 
 RefreshTools()
 
---==================================================
 -- AUTO SKILLS (Z, X, C, V, B, N, M)
---==================================================
 
 local VirtualInputManager =
     game:GetService("VirtualInputManager")
@@ -963,9 +929,7 @@ for _, KeyName in ipairs(AutoSkills) do
     })
 end
 
---==================================================
 -- DIMINUI GRÁFICO
---==================================================
 
 local DiminuiGrafico = false
 local OriginalProperties = {}
@@ -1125,9 +1089,7 @@ end
 
 })
 
---==================================================
 -- SAVE MANAGER - WORLDFARM
---==================================================
 
 SaveManager:SetLibrary(Fluent)
 InterfaceManager:SetLibrary(Fluent)
@@ -1153,9 +1115,7 @@ task.defer(function()
     MinimizeButton.Visible = true
 end)
 
---==================================================
 -- FINALIZAÇÃO
---==================================================
 
 Window:SelectTab(ChestTab)
 
