@@ -519,6 +519,10 @@ local function FindChest()
             )
 
             if Prompt and Prompt.Enabled then
+                print("Baú encontrado:", Number)
+                print("Prompt:", Prompt:GetFullName())
+                print("Distância:", Prompt.MaxActivationDistance)
+
                 return Chest, Prompt
             end
         end
