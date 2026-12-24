@@ -156,13 +156,17 @@ local DungeonTab = Window:AddTab({
 })
 
 
+--==================================================
 -- FARM DE DUNGEON
+--==================================================
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
-local Players = game:GetService("Players")
+local DungeonServices = {
+    Players = game:GetService("Players"),
+    RunService = game:GetService("RunService"),
+    ReplicatedStorage = game:GetService("ReplicatedStorage")
+}
 
-local Player = Players.LocalPlayer
+local DungeonPlayer = DungeonServices.Players.LocalPlayer
 
 -- CONFIGURAÇÕES
 
@@ -181,7 +185,26 @@ local OrbitHeight = 20
 local OrbitRadius = 18
 local OrbitSpeed = 1.5
 
+--==================================================
+-- VOTAÇÃO
+--==================================================
+
+local function EnviarDungeonVote(...)
+    local Folder = DungeonServices.ReplicatedStorage:FindFirstChild("Dungeon")
+    local Vote = Folder and Folder:FindFirstChild("Vote")
+
+    if not Vote then
+        warn("Dungeon.Vote não encontrado")
+        return false
+    end
+
+    Vote:FireServer(...)
+    return true
+end
+
+--==================================================
 -- PORTAL
+--==================================================
 
 local function EncontrarPortal()
     local World = workspace:FindFirstChild("World")
@@ -191,54 +214,86 @@ local function EncontrarPortal()
     return PortalFolder and PortalFolder:FindFirstChild("DungeonPortal")
 end
 
--- REMOTE
-
-local function EnviarDungeonVote(...)
-    local Folder = ReplicatedStorage:FindFirstChild("Dungeon")
-    local Vote = Folder and Folder:FindFirstChild("Vote")
-
-    if not Vote then
-        warn("Dungeon.Vote não encontrado")
-        return
-    end
-
-    Vote:FireServer(...)
-end
-
--- APROXIMAR DO PORTAL
-
 local function IrAtePortal()
     local Portal = EncontrarPortal()
-    local Character = Player.Character
+    local Character = DungeonPlayer.Character
     local Root = Character and Character:FindFirstChild("HumanoidRootPart")
 
-    if not Portal or not Root or not Portal:IsA("BasePart") then
+    if not Portal or not Portal:IsA("BasePart") or not Root then
         warn("Portal ou personagem não encontrado")
         return false
     end
 
+    local Prompt = Portal:FindFirstChildWhichIsA(
+        "ProximityPrompt",
+        true
+    )
+
+    if not Prompt then
+        warn("ProximityPrompt não encontrado")
+        return false
+    end
+
+    if not Prompt.Enabled then
+        warn("ProximityPrompt desativado")
+        return false
+    end
+
+    -- Aproximar do portal
+
+    Root.AssemblyLinearVelocity = Vector3.zero
+    Root.AssemblyAngularVelocity = Vector3.zero
+
     Root.CFrame = Portal.CFrame * CFrame.new(0, 0, -4)
+
+    task.wait(0.5)
+
+    -- Interagir com Join
+
+    if typeof(fireproximityprompt) ~= "function" then
+        warn("Executor sem suporte a fireproximityprompt")
+        return false
+    end
+
+    local Success, Error = pcall(function()
+        fireproximityprompt(Prompt)
+    end)
+
+    if not Success then
+        warn("Erro ao interagir com portal:", Error)
+        return false
+    end
 
     return true
 end
 
+--==================================================
 -- ARENA
+--==================================================
 
 local function EncontrarInimigos()
     local Arena = workspace:FindFirstChild("DungeonArena_1")
 
-    return Arena and Arena:FindFirstChild("DungeonEnemies")
+    if not Arena then
+        return nil
+    end
+
+    return Arena:FindFirstChild("DungeonEnemies")
 end
 
+--==================================================
 -- PERSONAGEM
+--==================================================
 
 local function GetDungeonRoot()
-    local Character = Player.Character
+    local Character = DungeonPlayer.Character
 
     return Character and Character:FindFirstChild("HumanoidRootPart")
 end
 
+--==================================================
 -- CENTRO DOS INIMIGOS
+--==================================================
 
 local function GetDungeonCenter()
     local Folder = EncontrarInimigos()
@@ -270,7 +325,9 @@ local function GetDungeonCenter()
     return Total / Count
 end
 
+--==================================================
 -- PARAR ÓRBITA
+--==================================================
 
 local function PararDungeonOrbit()
     if OrbitConnection then
@@ -279,37 +336,109 @@ local function PararDungeonOrbit()
     end
 end
 
+--==================================================
 -- INICIAR ÓRBITA
+--==================================================
 
 local function IniciarDungeonOrbit()
     if OrbitConnection then
         return
     end
 
-    OrbitConnection = RunService.Heartbeat:Connect(function(DeltaTime)
+    OrbitConnection = DungeonServices.RunService.Heartbeat:Connect(
+        function(DeltaTime)
+
+            if not FarmDungeon then
+                return
+            end
+
+            local Root = GetDungeonRoot()
+            local Center = GetDungeonCenter()
+
+            if not Root or not Center then
+                return
+            end
+
+            OrbitAngle += OrbitSpeed * DeltaTime
+
+            local TargetPosition = Center + Vector3.new(
+                math.cos(OrbitAngle) * OrbitRadius,
+                OrbitHeight,
+                math.sin(OrbitAngle) * OrbitRadius
+            )
+
+            Root.AssemblyLinearVelocity = Vector3.zero
+            Root.AssemblyAngularVelocity = Vector3.zero
+
+            Root.CFrame = CFrame.lookAt(
+                TargetPosition,
+                Center
+            )
+        end
+    )
+end
+
+--==================================================
+-- ENTRADA E INÍCIO AUTOMÁTICO
+--==================================================
+
+local function IniciarFarmDungeon()
+    task.spawn(function()
+
+        -- Se já estiver na Dungeon, não retorna ao portal.
+
+        if not EncontrarInimigos() then
+            local Success = IrAtePortal()
+
+            if not Success then
+                FarmDungeon = false
+                return
+            end
+
+            Fluent:Notify({
+                Title = "Farm Dungeon",
+                Content = "Interação com o portal solicitada.",
+                Duration = 3
+            })
+
+            -- Aguardar a Arena aparecer.
+
+            local Timeout = os.clock() + 30
+
+            while FarmDungeon
+                and not EncontrarInimigos()
+                and os.clock() < Timeout do
+
+                task.wait(0.25)
+            end
+        end
+
         if not FarmDungeon then
             return
         end
 
-        local Root = GetDungeonRoot()
-        local Center = GetDungeonCenter()
+        if not EncontrarInimigos() then
+            Fluent:Notify({
+                Title = "Farm Dungeon",
+                Content = "A Arena não foi encontrada.",
+                Duration = 4
+            })
 
-        if not Root or not Center then
+            FarmDungeon = false
             return
         end
 
-        OrbitAngle += OrbitSpeed * DeltaTime
+        task.wait(1)
 
-        local TargetPosition = Center + Vector3.new(
-            math.cos(OrbitAngle) * OrbitRadius,
-            OrbitHeight,
-            math.sin(OrbitAngle) * OrbitRadius
-        )
+        if FarmDungeon then
+            IniciarDungeonOrbit()
 
-        Root.AssemblyLinearVelocity = Vector3.zero
-        Root.AssemblyAngularVelocity = Vector3.zero
-
-        Root.CFrame = CFrame.lookAt(TargetPosition, Center)
+            Fluent:Notify({
+                Title = "Farm Dungeon",
+                Content = "Movimentação orbital iniciada!",
+                Duration = 3
+            })
+        end
     end)
 end
 
@@ -369,32 +498,23 @@ DungeonTab:AddToggle("RetornarDungeon", {
 
 DungeonTab:AddToggle("FarmDungeon", {
     Title = "Farm Dungeon",
-    Description = "Vai até o portal e inicia a movimentação na Arena.",
+    Description = "Vai até o portal e inicia a movimentação.",
     Default = false,
 
     Callback = function(Value)
         FarmDungeon = Value
 
         if Value then
-            if not EncontrarInimigos() then
-                if not IrAtePortal() then
-                    FarmDungeon = false
-                    return
-                end
-
-                Fluent:Notify({
-                    Title = "Farm Dungeon",
-                    Content = "Aguardando entrada na Dungeon pelo portal.",
-                    Duration = 4
-                })
-            else
-                IniciarDungeonOrbit()
-            end
+            IniciarFarmDungeon()
         else
             PararDungeonOrbit()
         end
     end
 })
+
+--==================================================
+-- BOTÕES
+--==================================================
 
 DungeonTab:AddButton({
     Title = "Selecionar modo",
@@ -925,6 +1045,48 @@ local function StartAutoChest()
         ChestRunning = false
     end)
 end
+
+--==================================================
+-- ABA CONFIGURAÇÕES
+--==================================================
+
+local SettingsTab = Window:AddTab({
+    Title = "Configurações",
+    Icon = "settings"
+})
+
+SettingsTab:AddSection("Desempenho")
+
+SettingsTab:AddToggle("DiminuirGraficos", {
+    Title = "Diminuir gráfico",
+    Description = "Reduz efeitos visuais para melhorar o desempenho.",
+    Default = false,
+
+    Callback = function(Value)
+        if Value then
+            game:GetService("Lighting").GlobalShadows = false
+            game:GetService("Lighting").FogEnd = 100000
+
+            for _, obj in ipairs(workspace:GetDescendants()) do
+                if obj:IsA("ParticleEmitter")
+                or obj:IsA("Trail")
+                or obj:IsA("Beam") then
+                    obj.Enabled = false
+                end
+            end
+        else
+            game:GetService("Lighting").GlobalShadows = true
+
+            for _, obj in ipairs(workspace:GetDescendants()) do
+                if obj:IsA("ParticleEmitter")
+                or obj:IsA("Trail")
+                or obj:IsA("Beam") then
+                    obj.Enabled = true
+                end
+            end
+        end
+    end
+})
 
 ChestTab:AddToggle("AutoChest", {
     Title = "Auto baú",
