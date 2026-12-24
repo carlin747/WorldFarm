@@ -943,6 +943,10 @@ local function IniciarAutoSafe()
 
         if not AutoSafeEnabled then
             return
+            end
+            
+        if PausarLeviathorPorBau then
+            return
         end
 
         local Character = Player.Character
