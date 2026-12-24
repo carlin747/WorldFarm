@@ -1446,38 +1446,19 @@ end
 
 })
 
--- SAVE MANAGER - WORLDFARM
+-- AUTOLOAD E MINIMIZAÇÃO
 
-SaveManager:SetLibrary(Fluent)
-InterfaceManager:SetLibrary(Fluent)
-
-SaveManager:SetFolder("WorldFarm")
-InterfaceManager:SetFolder("WorldFarm")
-
-SaveManager:IgnoreThemeSettings()
-
--- Registrar as configurações
-SaveManager:BuildConfigSection(SettingsTab)
-InterfaceManager:BuildInterfaceSection(SettingsTab)
-
--- Carregar configuração e minimizar automaticamente
 task.defer(function()
     task.wait(1)
 
+    local AutoloadFile = "WorldFarm/settings/autoload.txt"
+    local AutoloadAtivo = isfile(AutoloadFile)
+
+    -- Carrega as configurações se houver Autoload
     SaveManager:LoadAutoloadConfig()
 
-    task.wait(1)
-
-    Window:Minimize()
-    MinimizeButton.Visible = true
+    if AutoloadAtivo then
+        task.wait(1)
+        Window:Minimize()
+    end
 end)
-
--- FINALIZAÇÃO
-
-Window:SelectTab(ChestTab)
-
-Fluent:Notify({
-Title = "WorldFarm",
-Content = "Interface carregada",
-Duration = 4
-})
