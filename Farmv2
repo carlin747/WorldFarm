@@ -155,7 +155,6 @@ local DungeonTab = Window:AddTab({
     Icon = "castle"
 })
 
-
 --==================================================
 -- FARM DE DUNGEON
 --==================================================
@@ -174,10 +173,15 @@ local DungeonMode = "Normal"
 local SkipQuantidade = 1
 local UsarSkipQuantidade = false
 local WaveLimite = 50
+local PausadoPorWave = false
 
+local AutoModeDungeon = false
 local AutoSkipDungeon = false
 local RetornarDungeon = false
 local FarmDungeon = false
+
+local ModeLoopId = 0
+local SkipLoopId = 0
 
 local OrbitConnection = nil
 local OrbitAngle = 0
@@ -204,6 +208,17 @@ local function EnviarDungeonVote(...)
 end
 
 --==================================================
+-- DADOS DA PARTIDA
+--==================================================
+
+local function GetDungeonRun()
+    local RunName = DungeonPlayer:GetAttribute("DungeonRun")
+    local Folder = DungeonServices.ReplicatedStorage:FindFirstChild("Dungeon")
+
+    return RunName and Folder and Folder:FindFirstChild(tostring(RunName))
+end
+
+--==================================================
 -- PORTAL
 --==================================================
 
@@ -225,10 +240,7 @@ local function IrAtePortal()
         return false
     end
 
-    local Prompt = Portal:FindFirstChildWhichIsA(
-        "ProximityPrompt",
-        true
-    )
+    local Prompt = Portal:FindFirstChildWhichIsA("ProximityPrompt", true)
 
     if not Prompt then
         warn("ProximityPrompt não encontrado")
@@ -241,16 +253,13 @@ local function IrAtePortal()
     end
 
     -- Aproximar do portal
-
     Root.AssemblyLinearVelocity = Vector3.zero
     Root.AssemblyAngularVelocity = Vector3.zero
-
     Root.CFrame = Portal.CFrame * CFrame.new(0, 0, -4)
 
     task.wait(0.5)
 
     -- Interagir com Join
-
     if typeof(fireproximityprompt) ~= "function" then
         warn("Executor sem suporte a fireproximityprompt")
         return false
@@ -327,7 +336,7 @@ local function GetDungeonCenter()
 end
 
 --==================================================
--- PARAR ÓRBITA
+-- ÓRBITA
 --==================================================
 
 local function PararDungeonOrbit()
@@ -337,10 +346,6 @@ local function PararDungeonOrbit()
     end
 end
 
---==================================================
--- INICIAR ÓRBITA
---==================================================
-
 local function IniciarDungeonOrbit()
     if OrbitConnection then
         return
@@ -348,8 +353,7 @@ local function IniciarDungeonOrbit()
 
     OrbitConnection = DungeonServices.RunService.Heartbeat:Connect(
         function(DeltaTime)
-
-            if not FarmDungeon then
+            if not FarmDungeon or PausadoPorWave then
                 return
             end
 
@@ -370,11 +374,7 @@ local function IniciarDungeonOrbit()
 
             Root.AssemblyLinearVelocity = Vector3.zero
             Root.AssemblyAngularVelocity = Vector3.zero
-
-            Root.CFrame = CFrame.lookAt(
-                TargetPosition,
-                Center
-            )
+            Root.CFrame = CFrame.lookAt(TargetPosition, Center)
         end
     )
 end
@@ -385,9 +385,7 @@ end
 
 local function IniciarFarmDungeon()
     task.spawn(function()
-
         -- Se já estiver na Dungeon, não retorna ao portal.
-
         if not EncontrarInimigos() then
             local Success = IrAtePortal()
 
@@ -403,7 +401,6 @@ local function IniciarFarmDungeon()
             })
 
             -- Aguardar a Arena aparecer.
-
             local Timeout = os.clock() + 30
 
             while FarmDungeon
@@ -448,14 +445,10 @@ end
 --==================================================
 
 -- MODO DA DUNGEON
-local AutoModeDungeon = false
-local ModeLoopId = 0
-
 DungeonTab:AddDropdown("DungeonMode", {
     Title = "Modo da Dungeon",
     Values = {"Normal", "Infinity"},
     Default = DungeonMode,
-
     Callback = function(Value)
         DungeonMode = Value
     end
@@ -465,10 +458,9 @@ DungeonTab:AddDropdown("DungeonMode", {
 DungeonTab:AddToggle("AutoModeDungeon", {
     Title = "Auto Mode",
     Default = AutoModeDungeon,
-
     Callback = function(Value)
         AutoModeDungeon = Value
-        ModeLoopId += 1 -- encerra o loop anterior
+        ModeLoopId += 1
 
         if not Value then
             return
@@ -493,90 +485,113 @@ DungeonTab:AddDropdown("DungeonSkipAmount", {
     Title = "Quantidade de Skip",
     Values = {"1", "10", "100"},
     Default = tostring(SkipQuantidade),
-
     Callback = function(Value)
         SkipQuantidade = tonumber(Value) or 1
     end
 })
 
--- ATIVAR QUANTIDADE DE SKIP
 DungeonTab:AddToggle("UsarSkipQuantidade", {
     Title = "Usar Quantidade de Skip",
     Default = UsarSkipQuantidade,
-
     Callback = function(Value)
         UsarSkipQuantidade = Value
     end
 })
 
 -- AUTO SKIP
-local SkipLoopId = 0
-local SkipIntervalo = 1 -- segundos entre cada voto
-
-local function IniciarAutoSkip()
-    SkipLoopId += 1
-    local MeuId = SkipLoopId
-
-    task.spawn(function()
-        while AutoSkipDungeon and MeuId == SkipLoopId do
-            if EncontrarInimigos() then
-                local Quantidade = UsarSkipQuantidade and SkipQuantidade or 1
-                EnviarDungeonVote("Skip", Quantidade)
-            end
-
-            task.wait(SkipIntervalo)
-        end
-    end)
-end
-
 DungeonTab:AddToggle("AutoSkipDungeon", {
     Title = "Auto Skip",
     Default = AutoSkipDungeon,
-
     Callback = function(Value)
         AutoSkipDungeon = Value
-
-        if Value then
-            IniciarAutoSkip()
-        else
-            SkipLoopId += 1 -- encerra o loop atual
-        end
-    end
-})
-
--- RETORNO AUTOMÁTICO (RETRY)
-local RetryLoopId = 0
-local RetryIntervalo = 5 -- segundos entre cada Retry
-
-DungeonTab:AddToggle("RetornarDungeon", {
-    Title = "Retornar automaticamente",
-    Default = RetornarDungeon,
-
-    Callback = function(Value)
-        RetornarDungeon = Value
-        RetryLoopId += 1 -- encerra o loop anterior
+        SkipLoopId += 1
 
         if not Value then
             return
         end
 
-        local MeuId = RetryLoopId
+        local MeuId = SkipLoopId
 
         task.spawn(function()
-            while RetornarDungeon and MeuId == RetryLoopId do
-                EnviarDungeonVote("Retry")
-                task.wait(RetryIntervalo)
+            while AutoSkipDungeon and MeuId == SkipLoopId do
+                local Run = GetDungeonRun()
+
+                if Run and Run:GetAttribute("CanSkip") and not PausadoPorWave then
+                    local Quantidade = UsarSkipQuantidade and SkipQuantidade or 1
+                    EnviarDungeonVote("Skip", Quantidade)
+                end
+
+                task.wait(1)
             end
         end)
     end
 })
+
+-- RETORNO AUTOMÁTICO (RETRY)
+DungeonTab:AddToggle("RetornarDungeon", {
+    Title = "Retornar automaticamente",
+    Default = RetornarDungeon,
+    Callback = function(Value)
+        RetornarDungeon = Value
+    end
+})
+
+-- WAVE LIMITE: ESCOLHER
+DungeonTab:AddDropdown("DungeonWaveLimite", {
+    Title = "Parar depois da wave",
+    Values = {"10", "20", "30", "40", "50", "60", "70", "80", "90", "100"},
+    Default = tostring(WaveLimite),
+    Callback = function(Value)
+        WaveLimite = tonumber(Value) or WaveLimite
+    end
+})
+
+-- WAVE LIMITE: PERSONALIZAR
+DungeonTab:AddInput("DungeonWaveCustom", {
+    Title = "Wave personalizada",
+    Default = "",
+    Placeholder = "Ex: 250",
+    Numeric = true,
+    Finished = true,
+    Callback = function(Value)
+        local Numero = tonumber(Value)
+
+        if Numero and Numero >= 1 then
+            WaveLimite = math.floor(Numero)
+
+            Fluent:Notify({
+                Title = "Farm Dungeon",
+                Content = "Wave limite: " .. WaveLimite,
+                Duration = 3
+            })
+        end
+    end
+})
+
+-- CONTROLE DA WAVE E DO RETRY
+task.spawn(function()
+    local UltimoRetry = 0
+
+    while true do
+        local Run = GetDungeonRun()
+        local Wave = Run and tonumber(Run:GetAttribute("Wave"))
+
+        PausadoPorWave = Wave ~= nil and Wave > WaveLimite
+
+        if PausadoPorWave and RetornarDungeon and os.clock() - UltimoRetry >= 5 then
+            EnviarDungeonVote("Retry")
+            UltimoRetry = os.clock()
+        end
+
+        task.wait(1)
+    end
+end)
 
 -- FARM DUNGEON
 DungeonTab:AddToggle("FarmDungeon", {
     Title = "Farm Dungeon",
     Description = "Ativa ou interrompe a movimentação da Dungeon.",
     Default = FarmDungeon,
-
     Callback = function(Value)
         FarmDungeon = Value
 
