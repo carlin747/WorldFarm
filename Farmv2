@@ -155,6 +155,155 @@ Title = "Configurações",
 Icon = "settings"
 })
 
+-- Webhook Discord
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+
+local Player = Players.LocalPlayer
+
+local WebhookURL = ""
+local WebhookAtivo = false
+local NotificarAdicionados = true
+local NotificarRemovidos = true
+
+local Request = request or http_request
+    or (syn and syn.request)
+
+local WebhookTab = Window:AddTab({
+    Title = "Webhook Discord",
+    Icon = "send"
+})
+
+local function EnviarWebhook(Titulo, Mensagem)
+    if not WebhookAtivo then
+        return false
+    end
+
+    if WebhookURL == "" then
+        warn("Configure a URL do Webhook.")
+        return false
+    end
+
+    if not Request then
+        warn("Requisição HTTP não disponível.")
+        return false
+    end
+
+    local Dados = {
+        username = "World Farm",
+        embeds = {{
+            title = Titulo,
+            description = Mensagem,
+            color = 5793266,
+            footer = {
+                text = "World Farm | " .. Player.Name
+            },
+            timestamp = DateTime.now():ToIsoDate()
+        }}
+    }
+
+    local Sucesso, Resultado = pcall(function()
+        return Request({
+            Url = WebhookURL,
+            Method = "POST",
+            Headers = {
+                ["Content-Type"] = "application/json"
+            },
+            Body = HttpService:JSONEncode(Dados)
+        })
+    end)
+
+    if not Sucesso then
+        warn("Erro ao enviar Webhook:", Resultado)
+        return false
+    end
+
+    return true
+end
+
+WebhookTab:AddInput("DiscordWebhookURL", {
+    Title = "URL do Webhook",
+    Description = "Cole a URL do Discord",
+    Default = "",
+    Placeholder = "https://discord.com/api/webhooks/...",
+    Numeric = false,
+    Finished = true,
+    Callback = function(Value)
+        WebhookURL = Value
+    end
+})
+
+WebhookTab:AddToggle("WebhookEnabled", {
+    Title = "Ativar Webhook",
+    Default = false,
+    Callback = function(Value)
+        WebhookAtivo = Value
+    end
+})
+
+WebhookTab:AddToggle("ItemAdded", {
+    Title = "Itens adicionados",
+    Default = true,
+    Callback = function(Value)
+        NotificarAdicionados = Value
+    end
+})
+
+WebhookTab:AddToggle("ItemRemoved", {
+    Title = "Itens removidos",
+    Default = true,
+    Callback = function(Value)
+        NotificarRemovidos = Value
+    end
+})
+
+WebhookTab:AddButton({
+    Title = "Testar Webhook",
+    Description = "Enviar uma mensagem de teste",
+    Callback = function()
+        if not WebhookAtivo then
+            Fluent:Notify({
+                Title = "Webhook",
+                Content = "Ative o Webhook primeiro.",
+                Duration = 3
+            })
+            return
+        end
+
+        local Sucesso = EnviarWebhook(
+            "Teste de conexão",
+            "Webhook conectado com sucesso!"
+        )
+
+        Fluent:Notify({
+            Title = "Webhook",
+            Content = Sucesso and "Solicitação enviada!" or "Falha no envio.",
+            Duration = 3
+        })
+    end
+})
+
+-- Funções para integrar aos eventos do inventário.
+
+local function NotificarItemAdicionado(Nome)
+    if NotificarAdicionados then
+        EnviarWebhook(
+            "Item adicionado",
+            "Item: **" .. tostring(Nome) .. "**"
+        )
+    end
+end
+
+local function NotificarItemRemovido(Nome)
+    if NotificarRemovidos then
+        EnviarWebhook(
+            "Item removido",
+            "Item: **" .. tostring(Nome) .. "**"
+        )
+    end
+end
+
 -- AUTO BAÚ
 
 
