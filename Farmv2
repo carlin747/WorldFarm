@@ -519,6 +519,9 @@ local function FindChest()
             )
 
             if Prompt and Prompt.Enabled then
+
+                Prompt.AlwaysOnTop = true
+
                 print("Baú encontrado:", Number)
                 print("Prompt:", Prompt:GetFullName())
                 print("Distância:", Prompt.MaxActivationDistance)
