@@ -481,12 +481,37 @@ DungeonTab:AddToggle("UsarSkipQuantidade", {
 })
 
 -- AUTO SKIP
+local SkipLoopId = 0
+local SkipIntervalo = 1 -- segundos entre cada voto
+
+local function IniciarAutoSkip()
+    SkipLoopId += 1
+    local MeuId = SkipLoopId
+
+    task.spawn(function()
+        while AutoSkipDungeon and MeuId == SkipLoopId do
+            if EncontrarInimigos() then
+                local Quantidade = UsarSkipQuantidade and SkipQuantidade or 1
+                EnviarDungeonVote("Skip", Quantidade)
+            end
+
+            task.wait(SkipIntervalo)
+        end
+    end)
+end
+
 DungeonTab:AddToggle("AutoSkipDungeon", {
     Title = "Auto Skip",
     Default = AutoSkipDungeon,
 
     Callback = function(Value)
         AutoSkipDungeon = Value
+
+        if Value then
+            IniciarAutoSkip()
+        else
+            SkipLoopId += 1 -- encerra o loop atual
+        end
     end
 })
 
