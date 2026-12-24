@@ -150,19 +150,19 @@ Title = "Farmzin",
 Icon = "box"
 })
 
+local DungeonTab = Window:AddTab({
+    Title = "Farm de Dungeon",
+    Icon = "castle"
+})
 
---==================================================
 -- FARM DE DUNGEON
---==================================================
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local LocalPlayer = Players.LocalPlayer
-local DungeonVote = ReplicatedStorage
-    :WaitForChild("Dungeon")
-    :WaitForChild("Vote")
+local DungeonFolder = ReplicatedStorage:FindFirstChild("Dungeon")
+local DungeonVote = DungeonFolder and DungeonFolder:FindFirstChild("Vote")
 
 -- CONFIGURAÇÕES
 
