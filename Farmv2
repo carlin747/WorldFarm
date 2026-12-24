@@ -519,8 +519,8 @@ local function FindChest()
             )
 
             if Prompt and Prompt.Enabled then
-
-                Prompt.AlwaysOnTop = true
+                -- Mostrar mesmo com objetos na frente
+                Prompt.RequiresLineOfSight = false
 
                 print("Baú encontrado:", Number)
                 print("Prompt:", Prompt:GetFullName())
