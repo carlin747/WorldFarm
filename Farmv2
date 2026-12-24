@@ -559,6 +559,7 @@ local function StartAutoChest()
             local Chest, Prompt = FindChest()
 
             if Chest and Prompt then
+             Prompt.MaxActivationDistance = 100000
 
                 -- Prioridade para o baú
                 PausarLeviathorPorBau = true
