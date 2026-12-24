@@ -164,6 +164,7 @@ local Player = Players.LocalPlayer
 
 local WebhookURL = ""
 local WebhookAtivo = false
+
 local NotificarAdicionados = true
 local NotificarRemovidos = true
 
@@ -171,39 +172,37 @@ local Request = request or http_request
     or (syn and syn.request)
 
 local WebhookTab = Window:AddTab({
-    Title = "Webhook Discord",
+    Title = "Webhook",
     Icon = "send"
 })
+
+local Connections = {}
+local SeenTools = {}
+local Watching = false
 
 local function EnviarWebhook(Titulo, Mensagem)
     if not WebhookAtivo then
         return false
     end
 
-    if WebhookURL == "" then
-        warn("Configure a URL do Webhook.")
-        return false
-    end
-
-    if not Request then
-        warn("Requisição HTTP não disponível.")
+    if WebhookURL == "" or not Request then
         return false
     end
 
     local Dados = {
-        username = "World Farm",
+        username = "WorldFarm",
         embeds = {{
             title = Titulo,
             description = Mensagem,
             color = 5793266,
             footer = {
-                text = "World Farm | " .. Player.Name
+                text = "WorldFarm | " .. Player.Name
             },
             timestamp = DateTime.now():ToIsoDate()
         }}
     }
 
-    local Sucesso, Resultado = pcall(function()
+    local Success, Result = pcall(function()
         return Request({
             Url = WebhookURL,
             Method = "POST",
@@ -214,13 +213,156 @@ local function EnviarWebhook(Titulo, Mensagem)
         })
     end)
 
-    if not Sucesso then
-        warn("Erro ao enviar Webhook:", Resultado)
+    if not Success then
+        warn("Erro Webhook:", Result)
         return false
     end
 
     return true
 end
+
+local function NotificarItemAdicionado(Nome)
+    if NotificarAdicionados then
+        EnviarWebhook(
+            "📦 Item adicionado",
+            "Item: **" .. Nome .. "**"
+        )
+    end
+end
+
+local function NotificarItemRemovido(Nome)
+    if NotificarRemovidos then
+        EnviarWebhook(
+            "📤 Item removido",
+            "Item: **" .. Nome .. "**"
+        )
+    end
+end
+
+local function EncontrarTool(Tool)
+    if not Tool or not Tool:IsA("Tool") then
+        return false
+    end
+
+    local Backpack = Player:FindFirstChild("Backpack")
+    local Character = Player.Character
+
+    return (Backpack and Tool.Parent == Backpack)
+        or (Character and Tool.Parent == Character)
+end
+
+local function VerificarTool(Tool)
+    if not Tool:IsA("Tool") then
+        return
+    end
+
+    local Existe = EncontrarTool(Tool)
+
+    if Existe and not SeenTools[Tool] then
+        SeenTools[Tool] = true
+        NotificarItemAdicionado(Tool.Name)
+
+    elseif not Existe and SeenTools[Tool] then
+        SeenTools[Tool] = nil
+        NotificarItemRemovido(Tool.Name)
+    end
+end
+
+local function ObservarContainer(Container)
+    if not Container then
+        return
+    end
+
+    table.insert(Connections,
+        Container.ChildAdded:Connect(function(Object)
+            task.delay(0.2, function()
+                if Watching then
+                    VerificarTool(Object)
+                end
+            end)
+        end)
+    )
+
+    table.insert(Connections,
+        Container.ChildRemoved:Connect(function(Object)
+            task.delay(0.2, function()
+                if Watching then
+                    VerificarTool(Object)
+                end
+            end)
+        end)
+    )
+end
+
+local function Desconectar()
+    Watching = false
+
+    for _, Connection in ipairs(Connections) do
+        Connection:Disconnect()
+    end
+
+    table.clear(Connections)
+    table.clear(SeenTools)
+end
+
+local function IniciarMonitoramento()
+    if Watching then
+        return
+    end
+
+    Watching = true
+    table.clear(SeenTools)
+
+    local Backpack = Player:WaitForChild("Backpack")
+    local Character = Player.Character
+
+    -- Observar Backpack e personagem
+
+    ObservarContainer(Backpack)
+    ObservarContainer(Character)
+
+    -- Detectar renascimento
+
+    table.insert(Connections,
+        Player.CharacterAdded:Connect(function(NewCharacter)
+            if not Watching then
+                return
+            end
+
+            ObservarContainer(NewCharacter)
+
+            task.wait(0.5)
+
+            for _, Tool in ipairs(NewCharacter:GetChildren()) do
+                VerificarTool(Tool)
+            end
+        end)
+    )
+
+    -- Inventário inicial
+
+    for _, Tool in ipairs(Backpack:GetChildren()) do
+        if Tool:IsA("Tool") then
+            if not SeenTools[Tool] then
+                SeenTools[Tool] = true
+                NotificarItemAdicionado(Tool.Name)
+                task.wait(0.5)
+            end
+        end
+    end
+
+    if Character then
+        for _, Tool in ipairs(Character:GetChildren()) do
+            if Tool:IsA("Tool") and not SeenTools[Tool] then
+                SeenTools[Tool] = true
+                NotificarItemAdicionado(Tool.Name)
+                task.wait(0.5)
+            end
+        end
+    end
+end
+
+-- URL
 
 WebhookTab:AddInput("DiscordWebhookURL", {
     Title = "URL do Webhook",
@@ -229,22 +371,67 @@ WebhookTab:AddInput("DiscordWebhookURL", {
     Placeholder = "https://discord.com/api/webhooks/...",
     Numeric = false,
     Finished = true,
+
     Callback = function(Value)
         WebhookURL = Value
     end
 })
 
+-- ATIVAR
+
 WebhookTab:AddToggle("WebhookEnabled", {
     Title = "Ativar Webhook",
     Default = false,
+
     Callback = function(Value)
         WebhookAtivo = Value
+
+        if Value then
+            if not Request then
+                Fluent:Notify({
+                    Title = "Webhook",
+                    Content = "Requisição HTTP indisponível.",
+                    Duration = 4
+                })
+                WebhookAtivo = false
+                return
+            end
+
+            if WebhookURL == "" then
+                Fluent:Notify({
+                    Title = "Webhook",
+                    Content = "Insira a URL primeiro.",
+                    Duration = 4
+                })
+                WebhookAtivo = false
+                return
+            end
+
+            IniciarMonitoramento()
+
+            Fluent:Notify({
+                Title = "Webhook",
+                Content = "Monitoramento ativado!",
+                Duration = 3
+            })
+        else
+            Desconectar()
+
+            Fluent:Notify({
+                Title = "Webhook",
+                Content = "Monitoramento desativado.",
+                Duration = 3
+            })
+        end
     end
 })
+
+-- NOTIFICAÇÕES
 
 WebhookTab:AddToggle("ItemAdded", {
     Title = "Itens adicionados",
     Default = true,
+
     Callback = function(Value)
         NotificarAdicionados = Value
     end
@@ -253,14 +440,17 @@ WebhookTab:AddToggle("ItemAdded", {
 WebhookTab:AddToggle("ItemRemoved", {
     Title = "Itens removidos",
     Default = true,
+
     Callback = function(Value)
         NotificarRemovidos = Value
     end
 })
 
+-- TESTE
+
 WebhookTab:AddButton({
     Title = "Testar Webhook",
-    Description = "Enviar uma mensagem de teste",
+
     Callback = function()
         if not WebhookAtivo then
             Fluent:Notify({
@@ -271,38 +461,20 @@ WebhookTab:AddButton({
             return
         end
 
-        local Sucesso = EnviarWebhook(
+        local Success = EnviarWebhook(
             "Teste de conexão",
             "Webhook conectado com sucesso!"
         )
 
         Fluent:Notify({
             Title = "Webhook",
-            Content = Sucesso and "Solicitação enviada!" or "Falha no envio.",
+            Content = Success
+                and "Solicitação enviada!"
+                or "Falha no envio.",
             Duration = 3
         })
     end
 })
-
--- Funções para integrar aos eventos do inventário.
-
-local function NotificarItemAdicionado(Nome)
-    if NotificarAdicionados then
-        EnviarWebhook(
-            "Item adicionado",
-            "Item: **" .. tostring(Nome) .. "**"
-        )
-    end
-end
-
-local function NotificarItemRemovido(Nome)
-    if NotificarRemovidos then
-        EnviarWebhook(
-            "Item removido",
-            "Item: **" .. tostring(Nome) .. "**"
-        )
-    end
-end
 
 -- AUTO BAÚ
 
