@@ -442,11 +442,15 @@ local function IniciarFarmDungeon()
     end)
 end
 
--- MODO: seleciona automaticamente
+--==================================================
+-- INTERFACE - FARM DE DUNGEON
+--==================================================
+
+-- MODO DA DUNGEON
 DungeonTab:AddDropdown("DungeonMode", {
     Title = "Modo da Dungeon",
     Values = {"Normal", "Infinity"},
-    Default = "Normal",
+    Default = DungeonMode,
 
     Callback = function(Value)
         DungeonMode = Value
@@ -458,7 +462,7 @@ DungeonTab:AddDropdown("DungeonMode", {
 DungeonTab:AddDropdown("DungeonSkipAmount", {
     Title = "Quantidade de Skip",
     Values = {"1", "10", "100"},
-    Default = "1",
+    Default = tostring(SkipQuantidade),
 
     Callback = function(Value)
         SkipQuantidade = tonumber(Value) or 1
@@ -468,10 +472,37 @@ DungeonTab:AddDropdown("DungeonSkipAmount", {
 -- AUTO SKIP
 DungeonTab:AddToggle("AutoSkipDungeon", {
     Title = "Auto Skip",
-    Default = false,
+    Default = AutoSkipDungeon,
 
     Callback = function(Value)
         AutoSkipDungeon = Value
+    end
+})
+
+-- RETORNO AUTOMÁTICO
+DungeonTab:AddToggle("RetornarDungeon", {
+    Title = "Retornar automaticamente",
+    Default = RetornarDungeon,
+
+    Callback = function(Value)
+        RetornarDungeon = Value
+    end
+})
+
+-- FARM DUNGEON
+DungeonTab:AddToggle("FarmDungeon", {
+    Title = "Farm Dungeon",
+    Description = "Ativa ou interrompe a movimentação da Dungeon.",
+    Default = FarmDungeon,
+
+    Callback = function(Value)
+        FarmDungeon = Value
+
+        if Value then
+            IniciarFarmDungeon()
+        else
+            PararDungeonOrbit()
+        end
     end
 })
 
