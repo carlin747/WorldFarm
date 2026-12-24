@@ -442,10 +442,7 @@ local function IniciarFarmDungeon()
     end)
 end
 
---==================================================
--- INTERFACE
---==================================================
-
+-- MODO: seleciona automaticamente
 DungeonTab:AddDropdown("DungeonMode", {
     Title = "Modo da Dungeon",
     Values = {"Normal", "Infinity"},
@@ -453,9 +450,11 @@ DungeonTab:AddDropdown("DungeonMode", {
 
     Callback = function(Value)
         DungeonMode = Value
+        EnviarDungeonVote(Value)
     end
 })
 
+-- QUANTIDADE DE SKIP
 DungeonTab:AddDropdown("DungeonSkipAmount", {
     Title = "Quantidade de Skip",
     Values = {"1", "10", "100"},
@@ -466,18 +465,7 @@ DungeonTab:AddDropdown("DungeonSkipAmount", {
     end
 })
 
-DungeonTab:AddInput("DungeonWaveLimit", {
-    Title = "Parar na Wave",
-    Default = "50",
-    Placeholder = "Digite a Wave",
-    Numeric = true,
-    Finished = true,
-
-    Callback = function(Value)
-        WaveLimite = math.max(1, tonumber(Value) or 50)
-    end
-})
-
+-- AUTO SKIP
 DungeonTab:AddToggle("AutoSkipDungeon", {
     Title = "Auto Skip",
     Default = false,
@@ -487,6 +475,7 @@ DungeonTab:AddToggle("AutoSkipDungeon", {
     end
 })
 
+-- RETRY
 DungeonTab:AddToggle("RetornarDungeon", {
     Title = "Retornar automaticamente",
     Default = false,
@@ -495,51 +484,6 @@ DungeonTab:AddToggle("RetornarDungeon", {
         RetornarDungeon = Value
     end
 })
-
-DungeonTab:AddToggle("FarmDungeon", {
-    Title = "Farm Dungeon",
-    Description = "Vai até o portal e inicia a movimentação.",
-    Default = false,
-
-    Callback = function(Value)
-        FarmDungeon = Value
-
-        if Value then
-            IniciarFarmDungeon()
-        else
-            PararDungeonOrbit()
-        end
-    end
-})
-
---==================================================
--- BOTÕES
---==================================================
-
-DungeonTab:AddButton({
-    Title = "Selecionar modo",
-
-    Callback = function()
-        EnviarDungeonVote(DungeonMode)
-    end
-})
-
-DungeonTab:AddButton({
-    Title = "Executar Skip",
-
-    Callback = function()
-        EnviarDungeonVote("Skip", SkipQuantidade)
-    end
-})
-
-DungeonTab:AddButton({
-    Title = "Retry",
-
-    Callback = function()
-        EnviarDungeonVote("Retry")
-    end
-})
-
 
 -- Webhook Discord
 
