@@ -172,6 +172,7 @@ local DungeonPlayer = DungeonServices.Players.LocalPlayer
 
 local DungeonMode = "Normal"
 local SkipQuantidade = 1
+local UsarSkipQuantidade = false
 local WaveLimite = 50
 
 local AutoSkipDungeon = false
@@ -469,6 +470,16 @@ DungeonTab:AddDropdown("DungeonSkipAmount", {
     end
 })
 
+-- ATIVAR QUANTIDADE DE SKIP
+DungeonTab:AddToggle("UsarSkipQuantidade", {
+    Title = "Usar Quantidade de Skip",
+    Default = UsarSkipQuantidade,
+
+    Callback = function(Value)
+        UsarSkipQuantidade = Value
+    end
+})
+
 -- AUTO SKIP
 DungeonTab:AddToggle("AutoSkipDungeon", {
     Title = "Auto Skip",
@@ -506,15 +517,6 @@ DungeonTab:AddToggle("FarmDungeon", {
     end
 })
 
--- RETRY
-DungeonTab:AddToggle("RetornarDungeon", {
-    Title = "Retornar automaticamente",
-    Default = false,
-
-    Callback = function(Value)
-        RetornarDungeon = Value
-    end
-})
 
 -- Webhook Discord
 
