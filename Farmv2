@@ -863,11 +863,18 @@ SaveManager:IgnoreThemeSettings()
 SaveManager:BuildConfigSection(SettingsTab)
 InterfaceManager:BuildInterfaceSection(SettingsTab)
 
--- Carregar configuração automática
+-- Carregar configuração e minimizar automaticamente
 task.defer(function()
     task.wait(1)
+
     SaveManager:LoadAutoloadConfig()
+
+    task.wait(1)
+
+    Window:Minimize()
+    MinimizeButton.Visible = true
 end)
+
 --==================================================
 -- FINALIZAÇÃO
 --==================================================
