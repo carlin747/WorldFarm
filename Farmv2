@@ -914,8 +914,10 @@ local function PararAutoSafe()
     State = "OFF"
 end
 
--- INICIAR SISTEMA
-  if AutoSafeConnection then
+  -- INICIAR SISTEMA
+  
+local function IniciarAutoSafe()
+    if AutoSafeConnection then
         return
     end
 
@@ -1445,6 +1447,21 @@ Duration = 3
 end
 
 })
+-- CONFIGURAÇÕES FLUENT
+
+SaveManager:SetLibrary(Fluent)
+InterfaceManager:SetLibrary(Fluent)
+
+SaveManager:IgnoreThemeSettings()
+SaveManager:SetIgnoreIndexes({})
+
+InterfaceManager:SetFolder("WorldFarm")
+SaveManager:SetFolder("WorldFarm")
+
+InterfaceManager:BuildInterfaceSection(SettingsTab)
+SaveManager:BuildConfigSection(SettingsTab)
+
+Window:SelectTab(1)
 
 -- AUTOLOAD E MINIMIZAÇÃO
 
