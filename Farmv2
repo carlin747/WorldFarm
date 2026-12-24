@@ -478,175 +478,193 @@ WebhookTab:AddButton({
 
 -- AUTO BAÚ
 
+local PausarLeviathorPorBau = false
 
 local AutoChest = false
 local ChestRunning = false
 
 local function GetChestPosition(Object)
-if not Object then
-return nil
-end
+    if not Object then
+        return nil
+    end
 
-if Object:IsA("BasePart") then
-return Object.Position
-end
+    if Object:IsA("BasePart") then
+        return Object.Position
+    end
 
-if Object:IsA("Model") then
-return Object:GetPivot().Position
-end
+    if Object:IsA("Model") then
+        return Object:GetPivot().Position
+    end
 
-local Part = Object:FindFirstChildWhichIsA(
-"BasePart",
-true
-)
+    local Part = Object:FindFirstChildWhichIsA(
+        "BasePart",
+        true
+    )
 
-if Part then
-return Part.Position
-end
+    if Part then
+        return Part.Position
+    end
 
-return nil
-
+    return nil
 end
 
 local function FindChest()
-for Number = 1, 18 do
-local Chest = DropFolder:FindFirstChild(tostring(Number))
+    for Number = 1, 18 do
+        local Chest = DropFolder:FindFirstChild(tostring(Number))
 
-if Chest then
-local Prompt = Chest:FindFirstChildWhichIsA(
-"ProximityPrompt",
-true
-)
+        if Chest then
+            local Prompt = Chest:FindFirstChildWhichIsA(
+                "ProximityPrompt",
+                true
+            )
 
-if Prompt and Prompt.Enabled then
-return Chest, Prompt
-end
-end
+            if Prompt and Prompt.Enabled then
+                return Chest, Prompt
+            end
+        end
+    end
 
-end
-
-return nil, nil
-
+    return nil, nil
 end
 
 local function TeleportToChest(Chest)
-local Character = Player.Character
+    local Character = Player.Character
 
-if not Character then
-return false
-end
+    if not Character then
+        return false
+    end
 
-local Position = GetChestPosition(Chest)
+    local Position = GetChestPosition(Chest)
 
-if not Position then
-return false
-end
+    if not Position then
+        return false
+    end
 
-Character:PivotTo(
-CFrame.new(Position + Vector3.new(0, 3, 0))
-)
+    Character:PivotTo(
+        CFrame.new(Position + Vector3.new(0, 3, 0))
+    )
 
-return true
-
+    return true
 end
 
 local function StartAutoChest()
-if ChestRunning then
-return
-end
+    if ChestRunning then
+        return
+    end
 
-ChestRunning = true
+    ChestRunning = true
 
-task.spawn(function()
-while AutoChest do
-local Chest, Prompt = FindChest()
+    task.spawn(function()
+        while AutoChest do
+            local Chest, Prompt = FindChest()
 
-if Chest and Prompt then    
-        local Teleported = TeleportToChest(Chest)    
+            if Chest and Prompt then
 
-        if Teleported then    
-            task.wait(0.5)    
+                -- Prioridade para o baú
+                PausarLeviathorPorBau = true
 
-            local MaxAttempts = 5    
-            local Collected = false    
+                local Success, Error = pcall(function()
 
-            for Attempt = 1, MaxAttempts do    
-                if not AutoChest then    
-                    break    
-                end    
+                    local Teleported = TeleportToChest(Chest)
 
-                if not Chest.Parent    
-                or not Prompt.Parent    
-                or not Prompt.Enabled then    
-                    Collected = true    
-                    break    
-                end    
+                    if not Teleported then
+                        return
+                    end
 
-                pcall(function()    
-                    Prompt:InputHoldBegin()    
-                end)    
+                    task.wait(0.5)
 
-                task.wait(math.max(Prompt.HoldDuration, 0.1))    
+                    local MaxAttempts = 5
+                    local Collected = false
 
-                pcall(function()    
-                    Prompt:InputHoldEnd()    
-                end)    
+                    for Attempt = 1, MaxAttempts do
 
-                -- Aguarda a confirmação da coleta    
-                local StartTime = os.clock()    
+                        if not AutoChest then
+                            break
+                        end
 
-                while AutoChest    
-                and Chest.Parent    
-                and Prompt.Parent    
-                and Prompt.Enabled    
-                and os.clock() - StartTime < 1.5 do    
-                    task.wait(0.1)    
-                end    
+                        if not Chest.Parent
+                        or not Prompt.Parent
+                        or not Prompt.Enabled then
 
-                if not Chest.Parent    
-                or not Prompt.Parent    
-                or not Prompt.Enabled then    
-                    Collected = true    
-                    break    
-                end    
+                            Collected = true
+                            break
+                        end
 
-                -- Pequena pausa antes da próxima tentativa    
-                if Attempt < MaxAttempts then    
-                    task.wait(0.5)    
-                end    
-            end    
+                        pcall(function()
+                            Prompt:InputHoldBegin()
+                        end)
 
-            if not Collected then    
-                task.wait(1)    
-            end    
-        end    
-    else    
-        task.wait(1)    
-    end    
+                        task.wait(
+                            math.max(Prompt.HoldDuration, 0.1)
+                        )
 
-    task.wait(0.2)    
-end    
+                        pcall(function()
+                            Prompt:InputHoldEnd()
+                        end)
 
-ChestRunning = false
+                        local StartTime = os.clock()
 
-end)
+                        while AutoChest
+                        and Chest.Parent
+                        and Prompt.Parent
+                        and Prompt.Enabled
+                        and os.clock() - StartTime < 1.5 do
 
+                            task.wait(0.1)
+                        end
+
+                        if not Chest.Parent
+                        or not Prompt.Parent
+                        or not Prompt.Enabled then
+
+                            Collected = true
+                            break
+                        end
+
+                        if Attempt < MaxAttempts then
+                            task.wait(0.5)
+                        end
+                    end
+
+                    if not Collected then
+                        task.wait(1)
+                    end
+                end)
+
+                if not Success then
+                    warn("Erro Auto Chest:", Error)
+                end
+
+                -- Libera o Leviathor
+                PausarLeviathorPorBau = false
+
+            else
+                task.wait(1)
+            end
+
+            task.wait(0.2)
+        end
+
+        -- Garantir que não fique pausado
+        PausarLeviathorPorBau = false
+        ChestRunning = false
+    end)
 end
 
 ChestTab:AddToggle("AutoChest", {
-Title = "Auto baú",
-Description = "Teleporta até os baús e coleta",
-Default = false,
+    Title = "Auto baú",
+    Description = "Teleporta até os baús e coleta",
+    Default = false,
 
-Callback = function(Value)
-AutoChest = Value
+    Callback = function(Value)
+        AutoChest = Value
 
-if Value then    
-    StartAutoChest()    
-end
-
-end
-
+        if Value then
+            StartAutoChest()
+        else
+            PausarLeviathorPorBau = false
+        end
+    end
 })
 
 -- AUTO STORAGE
@@ -656,10 +674,14 @@ local StorageRunning = false
 local IsStorageBusy = false
 
 local function AutoStore()
-    if IsStorageBusy then return end
+    if IsStorageBusy or PausarLeviathorPorBau then
+        return
+    end
+
     IsStorageBusy = true
 
     local Success, Error = xpcall(function()
+
         local Character = Player.Character
             or Player.CharacterAdded:Wait()
 
@@ -667,22 +689,41 @@ local function AutoStore()
         local Backpack = Player:WaitForChild("Backpack")
 
         for _, ItemData in ipairs(ItemsFolder:GetChildren()) do
-            if not AutoStorage then
+
+            if not AutoStorage or PausarLeviathorPorBau then
                 break
             end
 
             local ItemName = ItemData.Name
+
             local Tool = Backpack:FindFirstChild(ItemName)
                 or Character:FindFirstChild(ItemName)
 
             if Tool and Tool:IsA("Tool") then
+
+                if PausarLeviathorPorBau then
+                    break
+                end
+
                 Humanoid:EquipTool(Tool)
+
                 task.wait(0.3)
 
+                -- Se apareceu um baú, interrompe o Storage
+                if PausarLeviathorPorBau then
+                    pcall(function()
+                        Humanoid:UnequipTools()
+                    end)
+
+                    break
+                end
+
                 Inventory:InvokeServer("Add", ItemName, 1)
+
                 task.wait(0.3)
             end
         end
+
     end, debug.traceback)
 
     IsStorageBusy = false
@@ -693,44 +734,44 @@ local function AutoStore()
 end
 
 local function StartAutoStorage()
-if StorageRunning then
-return
-end
+    if StorageRunning then
+        return
+    end
 
-StorageRunning = true
+    StorageRunning = true
 
-task.spawn(function()
-while AutoStorage do
-local Success, Error = pcall(AutoStore)
+    task.spawn(function()
 
-if not Success then
-warn("Erro no Auto Storage:", Error)
-end
+        while AutoStorage do
 
-task.wait(2)
+            if not PausarLeviathorPorBau then
 
-end
+                local Success, Error = pcall(AutoStore)
 
-StorageRunning = false
+                if not Success then
+                    warn("Erro no Auto Storage:", Error)
+                end
+            end
 
-end)
+            task.wait(2)
+        end
 
+        StorageRunning = false
+    end)
 end
 
 ChestTab:AddToggle("AutoStorage", {
-Title = "Auto Storage",
-Description = "Guarda automaticamente os itens no inventário",
-Default = false,
+    Title = "Auto Storage",
+    Description = "Guarda automaticamente os itens no inventário",
+    Default = false,
 
-Callback = function(Value)
-AutoStorage = Value
+    Callback = function(Value)
+        AutoStorage = Value
 
-if Value then
-StartAutoStorage()
-end
-
-end
-
+        if Value then
+            StartAutoStorage()
+        end
+    end
 })
 
 -- Farm Leviathan
@@ -874,10 +915,7 @@ local function PararAutoSafe()
 end
 
 -- INICIAR SISTEMA
-
-local function IniciarAutoSafe()
-
-    if AutoSafeConnection then
+  if AutoSafeConnection then
         return
     end
 
