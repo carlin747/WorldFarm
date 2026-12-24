@@ -155,14 +155,14 @@ local DungeonTab = Window:AddTab({
     Icon = "castle"
 })
 
+
 -- FARM DE DUNGEON
 
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
 
-local DungeonFolder = ReplicatedStorage:FindFirstChild("Dungeon")
-local DungeonVote = DungeonFolder and DungeonFolder:FindFirstChild("Vote")
+local Player = Players.LocalPlayer
 
 -- CONFIGURAÇÕES
 
@@ -170,7 +170,10 @@ local DungeonMode = "Normal"
 local SkipQuantidade = 1
 local WaveLimite = 50
 
-local FarmDungeonEnabled = false
+local AutoSkipDungeon = false
+local RetornarDungeon = false
+local FarmDungeon = false
+
 local OrbitConnection = nil
 local OrbitAngle = 0
 
@@ -178,44 +181,76 @@ local OrbitHeight = 20
 local OrbitRadius = 18
 local OrbitSpeed = 1.5
 
--- LOCALIZAR INIMIGOS
--- Não utiliza WaitForChild na Arena.
+-- PORTAL
 
-local function EncontrarDungeonEnemies()
-    local Arena = workspace:FindFirstChild("DungeonArena_1")
+local function EncontrarPortal()
+    local World = workspace:FindFirstChild("World")
+    local Map = World and World:FindFirstChild("Map")
+    local PortalFolder = Map and Map:FindFirstChild("Portal")
 
-    if not Arena then
-        return nil
-    end
-
-    return Arena:FindFirstChild("DungeonEnemies")
+    return PortalFolder and PortalFolder:FindFirstChild("DungeonPortal")
 end
 
--- LOCALIZAR PERSONAGEM
+-- REMOTE
 
-local function GetDungeonRoot()
-    local Character = LocalPlayer.Character
+local function EnviarDungeonVote(...)
+    local Folder = ReplicatedStorage:FindFirstChild("Dungeon")
+    local Vote = Folder and Folder:FindFirstChild("Vote")
 
-    if not Character then
-        return nil
+    if not Vote then
+        warn("Dungeon.Vote não encontrado")
+        return
     end
 
-    return Character:FindFirstChild("HumanoidRootPart")
+    Vote:FireServer(...)
+end
+
+-- APROXIMAR DO PORTAL
+
+local function IrAtePortal()
+    local Portal = EncontrarPortal()
+    local Character = Player.Character
+    local Root = Character and Character:FindFirstChild("HumanoidRootPart")
+
+    if not Portal or not Root or not Portal:IsA("BasePart") then
+        warn("Portal ou personagem não encontrado")
+        return false
+    end
+
+    Root.CFrame = Portal.CFrame * CFrame.new(0, 0, -4)
+
+    return true
+end
+
+-- ARENA
+
+local function EncontrarInimigos()
+    local Arena = workspace:FindFirstChild("DungeonArena_1")
+
+    return Arena and Arena:FindFirstChild("DungeonEnemies")
+end
+
+-- PERSONAGEM
+
+local function GetDungeonRoot()
+    local Character = Player.Character
+
+    return Character and Character:FindFirstChild("HumanoidRootPart")
 end
 
 -- CENTRO DOS INIMIGOS
 
 local function GetDungeonCenter()
-    local EnemiesFolder = EncontrarDungeonEnemies()
+    local Folder = EncontrarInimigos()
 
-    if not EnemiesFolder then
+    if not Folder then
         return nil
     end
 
     local Total = Vector3.zero
     local Count = 0
 
-    for _, Enemy in ipairs(EnemiesFolder:GetChildren()) do
+    for _, Enemy in ipairs(Folder:GetChildren()) do
         if Enemy:IsA("Model") then
             local Root = Enemy.PrimaryPart
                 or Enemy:FindFirstChild("HumanoidRootPart")
@@ -235,7 +270,7 @@ local function GetDungeonCenter()
     return Total / Count
 end
 
--- PARAR MOVIMENTAÇÃO
+-- PARAR ÓRBITA
 
 local function PararDungeonOrbit()
     if OrbitConnection then
@@ -244,7 +279,7 @@ local function PararDungeonOrbit()
     end
 end
 
--- INICIAR MOVIMENTAÇÃO
+-- INICIAR ÓRBITA
 
 local function IniciarDungeonOrbit()
     if OrbitConnection then
@@ -252,7 +287,7 @@ local function IniciarDungeonOrbit()
     end
 
     OrbitConnection = RunService.Heartbeat:Connect(function(DeltaTime)
-        if not FarmDungeonEnabled then
+        if not FarmDungeon then
             return
         end
 
@@ -278,7 +313,9 @@ local function IniciarDungeonOrbit()
     end)
 end
 
--- SELEÇÃO DE MODO
+--==================================================
+-- INTERFACE
+--==================================================
 
 DungeonTab:AddDropdown("DungeonMode", {
     Title = "Modo da Dungeon",
@@ -290,65 +327,17 @@ DungeonTab:AddDropdown("DungeonMode", {
     end
 })
 
--- ALTURA
-
-DungeonTab:AddSlider("DungeonOrbitHeight", {
-    Title = "Altura do voo",
-    Default = 20,
-    Min = 5,
-    Max = 60,
-    Rounding = 0,
-
-    Callback = function(Value)
-        OrbitHeight = Value
-    end
-})
-
--- DISTÂNCIA
-
-DungeonTab:AddSlider("DungeonOrbitRadius", {
-    Title = "Distância dos inimigos",
-    Default = 18,
-    Min = 5,
-    Max = 60,
-    Rounding = 0,
-
-    Callback = function(Value)
-        OrbitRadius = Value
-    end
-})
-
--- VELOCIDADE
-
-DungeonTab:AddSlider("DungeonOrbitSpeed", {
-    Title = "Velocidade da rotação ( do seu boneco)",
-    Default = 15,
-    Min = 1,
-    Max = 50,
-    Rounding = 0,
-
-    Callback = function(Value)
-        OrbitSpeed = Value / 10
-    end
-})
-
--- QUANTIDADE DE SKIP
-
-DungeonTab:AddSlider("SkipQuantidade", {
+DungeonTab:AddDropdown("DungeonSkipAmount", {
     Title = "Quantidade de Skip",
-    Default = 1,
-    Min = 1,
-    Max = 100,
-    Rounding = 0,
+    Values = {"1", "10", "100"},
+    Default = "1",
 
     Callback = function(Value)
-        SkipQuantidade = Value
+        SkipQuantidade = tonumber(Value) or 1
     end
 })
 
--- LIMITE DE WAVE
-
-DungeonTab:AddInput("WaveLimite", {
+DungeonTab:AddInput("DungeonWaveLimit", {
     Title = "Parar na Wave",
     Default = "50",
     Placeholder = "Digite a Wave",
@@ -360,71 +349,77 @@ DungeonTab:AddInput("WaveLimite", {
     end
 })
 
--- SELECIONAR MODO
+DungeonTab:AddToggle("AutoSkipDungeon", {
+    Title = "Auto Skip",
+    Default = false,
+
+    Callback = function(Value)
+        AutoSkipDungeon = Value
+    end
+})
+
+DungeonTab:AddToggle("RetornarDungeon", {
+    Title = "Retornar automaticamente",
+    Default = false,
+
+    Callback = function(Value)
+        RetornarDungeon = Value
+    end
+})
+
+DungeonTab:AddToggle("FarmDungeon", {
+    Title = "Farm Dungeon",
+    Description = "Vai até o portal e inicia a movimentação na Arena.",
+    Default = false,
+
+    Callback = function(Value)
+        FarmDungeon = Value
+
+        if Value then
+            if not EncontrarInimigos() then
+                if not IrAtePortal() then
+                    FarmDungeon = false
+                    return
+                end
+
+                Fluent:Notify({
+                    Title = "Farm Dungeon",
+                    Content = "Aguardando entrada na Dungeon pelo portal.",
+                    Duration = 4
+                })
+            else
+                IniciarDungeonOrbit()
+            end
+        else
+            PararDungeonOrbit()
+        end
+    end
+})
 
 DungeonTab:AddButton({
     Title = "Selecionar modo",
 
     Callback = function()
-        DungeonVote:FireServer(DungeonMode)
+        EnviarDungeonVote(DungeonMode)
     end
 })
-
--- SKIP MANUAL
 
 DungeonTab:AddButton({
-    Title = "Quantidade de Skip",
+    Title = "Executar Skip",
 
     Callback = function()
-        DungeonVote:FireServer("Skip", SkipQuantidade)
+        EnviarDungeonVote("Skip", SkipQuantidade)
     end
 })
-
--- RETRY MANUAL
 
 DungeonTab:AddButton({
-    Title = "Retornar",
+    Title = "Retry",
 
     Callback = function()
-        DungeonVote:FireServer("Retry")
+        EnviarDungeonVote("Retry")
     end
 })
 
--- FARM DUNGEON
-
-DungeonTab:AddToggle("FarmDungeon", {
-    Title = "Farm Dungeon",
-    Description = "Ativa ou desativa o farm.",
-    Default = false,
-
-    Callback = function(Value)
-        FarmDungeonEnabled = Value
-
-        if Value then
-            IniciarDungeonOrbit()
-
-            Fluent:Notify({
-                Title = "Farm Dungeon",
-                Content = "Movimentação ativada!",
-                Duration = 3
-            })
-        else
-            PararDungeonOrbit()
-
-            Fluent:Notify({
-                Title = "Farm Dungeon",
-                Content = "Movimentação desativada!",
-                Duration = 3
-            })
-        end
-    end
-})
-
-
-local SettingsTab = Window:AddTab({
-Title = "Configurações",
-Icon = "settings"
-})
 
 -- Webhook Discord
 
