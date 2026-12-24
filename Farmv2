@@ -718,7 +718,7 @@ local function AutoStore()
 
                 task.wait(0.3)
 
-                -- Se apareceu um baú, interrompe o Storage
+                                -- Se apareceu um baú, interrompe o Storage
                 if PausarLeviathorPorBau then
                     pcall(function()
                         Humanoid:UnequipTools()
@@ -731,6 +731,11 @@ local function AutoStore()
 
                 task.wait(0.3)
             end
+        end
+
+        -- Guardar todos os itens restantes somente se não houver baú
+        if not PausarLeviathorPorBau then
+            Inventory:InvokeServer("StoreAll")
         end
 
     end, debug.traceback)
