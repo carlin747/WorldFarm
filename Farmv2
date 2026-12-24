@@ -150,6 +150,75 @@ Title = "Farmzin",
 Icon = "box"
 })
 
+-- ABA FARM DE DUNGEON
+
+local DungeonTab = Window:AddTab({
+    Title = "Farm de Dungeon",
+    Icon = "castle"
+})
+
+-- CONFIGURAÇÕES
+local DungeonMode = "Normal"
+local AutoSkipDungeon = false
+local SkipQuantidade = 100
+local WaveLimite = 50
+local FarmDungeon = false
+
+-- MODO
+DungeonTab:AddDropdown("DungeonMode", {
+    Title = "Modo da Dungeon",
+    Values = {"Normal", "Infinity"},
+    Default = "Normal",
+    Callback = function(Value)
+        DungeonMode = Value
+    end
+})
+
+-- QUANTIDADE DE SKIP
+DungeonTab:AddSlider("SkipQuantidade", {
+    Title = "Quantidade de Skip",
+    Description = "Quantidade solicitada",
+    Default = 100,
+    Min = 1,
+    Max = 100,
+    Rounding = 0,
+    Callback = function(Value)
+        SkipQuantidade = Value
+    end
+})
+
+-- AUTO SKIP
+DungeonTab:AddToggle("AutoSkipDungeon", {
+    Title = "Auto Skip",
+    Default = false,
+    Callback = function(Value)
+        AutoSkipDungeon = Value
+    end
+})
+
+-- WAVE LIMITE
+DungeonTab:AddInput("WaveLimite", {
+    Title = "Parar na Wave",
+    Default = "50",
+    Placeholder = "Digite a Wave",
+    Numeric = true,
+    Finished = true,
+    Callback = function(Value)
+        WaveLimite = math.max(1, tonumber(Value) or 50)
+    end
+})
+
+-- FARM DUNGEON
+DungeonTab:AddToggle("FarmDungeon", {
+    Title = "Farm Dungeon",
+    Description = "Controle do ciclo automático",
+    Default = false,
+    Callback = function(Value)
+        FarmDungeon = Value
+    end
+})
+
+
 local SettingsTab = Window:AddTab({
 Title = "Configurações",
 Icon = "settings"
