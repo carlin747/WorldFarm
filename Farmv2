@@ -578,7 +578,7 @@ local IslandFolder = Workspace
 local BossName = "Leviathor [World Boss]"
 local IslandName = "Starter Island"
 
-- configurações 
+-- Configurações
 
 local SafeHealthPercent = 50
 local ReturnHealthPercent = 90
@@ -618,7 +618,7 @@ local function GetRoot(Model)
 end
 
 
--- POSIÇÃO DA ILHA
+-- Posição das ilhas
 
 local function GetSafePosition()
     local Island = EncontrarIlha()
@@ -688,9 +688,7 @@ local function TeleportarBoss(Root)
     return true
 end
 
---==================================================
 -- PARAR SISTEMA
---==================================================
 
 local function PararAutoSafe()
     AutoSafeEnabled = false
