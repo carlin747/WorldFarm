@@ -544,13 +544,46 @@ DungeonTab:AddToggle("AutoSkipDungeon", {
     end
 })
 
--- RETORNO AUTOMÁTICO
+-- RETORNO AUTOMÁTICO (RETRY)
+local RetryLoopId = 0
+local RetryEspera = 8 -- segundos sem inimigos antes do Retry
+
 DungeonTab:AddToggle("RetornarDungeon", {
     Title = "Retornar automaticamente",
     Default = RetornarDungeon,
 
     Callback = function(Value)
         RetornarDungeon = Value
+        RetryLoopId += 1 -- encerra o loop anterior
+
+        if not Value then
+            return
+        end
+
+        local MeuId = RetryLoopId
+
+        task.spawn(function()
+            local EntrouNaDungeon = false
+            local SemInimigosDesde = nil
+
+            while RetornarDungeon and MeuId == RetryLoopId do
+                local Pasta = EncontrarInimigos()
+
+                if Pasta and #Pasta:GetChildren() > 0 then
+                    EntrouNaDungeon = true
+                    SemInimigosDesde = nil
+                elseif EntrouNaDungeon then
+                    SemInimigosDesde = SemInimigosDesde or os.clock()
+
+                    if os.clock() - SemInimigosDesde >= RetryEspera then
+                        EnviarDungeonVote("Retry")
+                        SemInimigosDesde = os.clock()
+                    end
+                end
+
+                task.wait(1)
+            end
+        end)
     end
 })
 
