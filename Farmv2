@@ -440,84 +440,119 @@ local BossFolder = Workspace
     :WaitForChild("Boss Spawn")
     :WaitForChild("Summons")
 
-local BossName = "Leviathor [World Boss]"
-
-local StarterIsland = Workspace
+local IslandFolder = Workspace
     :WaitForChild("World")
     :WaitForChild("Map")
     :WaitForChild("Island")
-    :WaitForChild("Starter Island")
 
+local BossName = "Leviathor [World Boss]"
+local IslandName = "Starter Island"
+
+--==================================================
 -- CONFIGURAÇÕES
-local SafeHealth = 0.30
-local ReturnHealth = 0.90
+--==================================================
+
+local SafeHealthPercent = 50
+local ReturnHealthPercent = 90
 
 local SafeHeight = 20
 local OrbitHeight = 15
 local OrbitRadius = 8
 local OrbitSpeed = 1.5
+local MovementSpeed = 5
 
-local MovementSmoothness = 5
-
+--==================================================
 -- ESTADO
+--==================================================
+
 local AutoSafeEnabled = false
 local AutoSafeConnection = nil
 
-local State = "NORMAL"
+local State = "OFF"
 local OrbitAngle = 0
-local ReturnAngle = 0
-
-local LastCharacter = nil
+local ReturnPosition = nil
 
 --==================================================
--- ENCONTRAR LEVIATHOR
+-- ENCONTRAR OBJETOS
 --==================================================
 
 local function EncontrarBoss()
     return BossFolder:FindFirstChild(BossName, true)
 end
 
-local function GetBossRoot(Boss)
-    if not Boss then
+local function EncontrarIlha()
+    return IslandFolder:FindFirstChild(IslandName)
+end
+
+local function GetRoot(Model)
+    if not Model then
         return nil
     end
 
-    return Boss.PrimaryPart
-        or Boss:FindFirstChild("HumanoidRootPart")
-        or Boss:FindFirstChildWhichIsA("BasePart", true)
+    return Model.PrimaryPart
+        or Model:FindFirstChild("HumanoidRootPart")
+        or Model:FindFirstChildWhichIsA("BasePart", true)
 end
 
 --==================================================
--- POSIÇÃO DA STARTER ISLAND
+-- POSIÇÃO DA ZONA SEGURA
 --==================================================
 
 local function GetSafePosition()
-    if not StarterIsland or not StarterIsland.Parent then
-        warn("Starter Island não encontrada!")
+    local Island = EncontrarIlha()
+
+    if not Island or not Island:IsA("Model") then
+        warn("Auto Safe: Starter Island não encontrada.")
         return nil
     end
 
-    local CF, Size = StarterIsland:GetBoundingBox()
+    local Success, CF, Size = pcall(function()
+        return Island:GetBoundingBox()
+    end)
+
+    if not Success then
+        warn("Auto Safe: erro ao calcular a ilha.")
+        return nil
+    end
 
     return Vector3.new(
         CF.Position.X,
-        CF.Position.Y + (Size.Y / 2) + SafeHeight,
+        CF.Position.Y + Size.Y / 2 + SafeHeight,
         CF.Position.Z
     )
 end
 
 --==================================================
--- MOVIMENTO SUAVE
+-- MOVIMENTAÇÃO
 --==================================================
 
 local function MoverPara(Root, Target, DeltaTime)
     Root.AssemblyLinearVelocity = Vector3.zero
     Root.AssemblyAngularVelocity = Vector3.zero
 
-    Root.CFrame = Root.CFrame:Lerp(
-        Target,
-        math.clamp(DeltaTime * MovementSmoothness, 0, 1)
+    local Alpha = math.clamp(
+        DeltaTime * MovementSpeed,
+        0,
+        1
     )
+
+    Root.CFrame = Root.CFrame:Lerp(Target, Alpha)
+end
+
+--==================================================
+-- PARAR SISTEMA
+--==================================================
+
+local function PararAutoSafe()
+    AutoSafeEnabled = false
+
+    if AutoSafeConnection then
+        AutoSafeConnection:Disconnect()
+        AutoSafeConnection = nil
+    end
+
+    State = "OFF"
+    ReturnPosition = nil
 end
 
 --==================================================
@@ -530,10 +565,23 @@ local function IniciarAutoSafe()
         return
     end
 
-    State = "NORMAL"
-    OrbitAngle = 0
-    ReturnAngle = 0
-    LastCharacter = nil
+    local Character = Player.Character
+    local Humanoid = Character
+        and Character:FindFirstChildOfClass("Humanoid")
+
+    if not Humanoid or Humanoid.Health <= 0 then
+        warn("Auto Safe: personagem não está pronto.")
+        return
+    end
+
+    local HealthPercent =
+        (Humanoid.Health / Humanoid.MaxHealth) * 100
+
+    if HealthPercent <= SafeHealthPercent then
+        State = "GOING_SAFE"
+    else
+        State = "ORBIT"
+    end
 
     AutoSafeConnection = RunService.Heartbeat:Connect(function(DeltaTime)
 
@@ -545,13 +593,6 @@ local function IniciarAutoSafe()
 
         if not Character then
             return
-        end
-
-        if Character ~= LastCharacter then
-            LastCharacter = Character
-            State = "NORMAL"
-            OrbitAngle = 0
-            ReturnAngle = 0
         end
 
         local Root = Character:FindFirstChild("HumanoidRootPart")
@@ -566,43 +607,53 @@ local function IniciarAutoSafe()
         end
 
         local HealthPercent =
-            Humanoid.Health / Humanoid.MaxHealth
+            (Humanoid.Health / Humanoid.MaxHealth) * 100
 
         --==================================================
-        -- VIDA BAIXA: IR PARA STARTER ISLAND
+        -- VIDA BAIXA: IR PARA A ILHA
         --==================================================
 
-        if HealthPercent <= SafeHealth
+        if HealthPercent <= SafeHealthPercent
             and State ~= "SAFE"
             and State ~= "GOING_SAFE" then
 
             State = "GOING_SAFE"
+            ReturnPosition = nil
 
             print("Auto Safe: indo para Starter Island")
-
         end
 
         --==================================================
-        -- RECUPEROU 90%: VOLTAR AO LEVIATHOR
+        -- VIDA RECUPERADA: RETORNAR
         --==================================================
 
-        if HealthPercent >= ReturnHealth
+        if HealthPercent >= ReturnHealthPercent
             and State == "SAFE" then
 
             local Boss = EncontrarBoss()
-            local BossRoot = GetBossRoot(Boss)
+            local BossRoot = GetRoot(Boss)
 
             if BossRoot then
-                State = "RETURNING"
 
-                ReturnAngle = OrbitAngle
+                OrbitAngle = math.atan2(
+                    Root.Position.Z - BossRoot.Position.Z,
+                    Root.Position.X - BossRoot.Position.X
+                )
+
+                ReturnPosition = BossRoot.Position + Vector3.new(
+                    math.cos(OrbitAngle) * OrbitRadius,
+                    OrbitHeight,
+                    math.sin(OrbitAngle) * OrbitRadius
+                )
+
+                State = "RETURNING"
 
                 print("Auto Safe: retornando ao Leviathor")
             end
         end
 
         --==================================================
-        -- FASE 1: MOVIMENTO PARA A ILHA
+        -- INDO PARA STARTER ISLAND
         --==================================================
 
         if State == "GOING_SAFE" then
@@ -613,20 +664,19 @@ local function IniciarAutoSafe()
                 return
             end
 
-            local Target = CFrame.new(SafePosition)
-
-            MoverPara(Root, Target, DeltaTime)
+            MoverPara(
+                Root,
+                CFrame.new(SafePosition),
+                DeltaTime
+            )
 
             if (Root.Position - SafePosition).Magnitude <= 2 then
-
                 State = "SAFE"
-
-                print("Auto Safe: chegou à Starter Island")
-
+                print("Auto Safe: chegou à ilha")
             end
 
         --==================================================
-        -- FASE 2: FICAR PARADO NO AR
+        -- FICAR PARADO NA ILHA
         --==================================================
 
         elseif State == "SAFE" then
@@ -639,55 +689,43 @@ local function IniciarAutoSafe()
 
             Root.AssemblyLinearVelocity = Vector3.zero
             Root.AssemblyAngularVelocity = Vector3.zero
-
             Root.CFrame = CFrame.new(SafePosition)
 
         --==================================================
-        -- FASE 3: RETORNAR AO LEVIATHOR
+        -- VOLTAR AO LEVIATHOR
         --==================================================
 
         elseif State == "RETURNING" then
 
             local Boss = EncontrarBoss()
-            local BossRoot = GetBossRoot(Boss)
+            local BossRoot = GetRoot(Boss)
 
-            if not BossRoot then
+            if not BossRoot or not ReturnPosition then
                 return
             end
 
-            local Center = BossRoot.Position
-
-            local Offset = Vector3.new(
-                math.cos(ReturnAngle) * OrbitRadius,
-                OrbitHeight,
-                math.sin(ReturnAngle) * OrbitRadius
-            )
-
-            local TargetPosition = Center + Offset
-
             local Target = CFrame.lookAt(
-                TargetPosition,
-                Center
+                ReturnPosition,
+                BossRoot.Position
             )
 
             MoverPara(Root, Target, DeltaTime)
 
-            if (Root.Position - TargetPosition).Magnitude <= 2 then
-
+            if (Root.Position - ReturnPosition).Magnitude <= 2 then
                 State = "ORBIT"
+                ReturnPosition = nil
 
-                print("Auto Orbit: orbitando Leviathor")
-
+                print("Auto Orbit: iniciado")
             end
 
         --==================================================
-        -- FASE 4: GIRAR AO REDOR DO LEVIATHOR
+        -- ORBITAR LEVIATHOR
         --==================================================
 
         elseif State == "ORBIT" then
 
             local Boss = EncontrarBoss()
-            local BossRoot = GetBossRoot(Boss)
+            local BossRoot = GetRoot(Boss)
 
             if not BossRoot then
                 return
@@ -703,54 +741,93 @@ local function IniciarAutoSafe()
                 math.sin(OrbitAngle) * OrbitRadius
             )
 
-            local Target = CFrame.lookAt(
-                TargetPosition,
-                Center
+            MoverPara(
+                Root,
+                CFrame.lookAt(TargetPosition, Center),
+                DeltaTime
             )
-
-            MoverPara(Root, Target, DeltaTime)
-
         end
-
     end)
 end
 
 --==================================================
--- DESATIVAR SISTEMA
+-- SLIDER: VIDA PARA ZONA SEGURA
 --==================================================
 
-local function PararAutoSafe()
+ChestTab:AddSlider("SafeHealth", {
+    Title = "Vida para Zona Segura (%)",
+    Description = "Vida necessária para ir à Starter Island",
 
-    AutoSafeEnabled = false
+    Default = 50,
+    Min = 10,
+    Max = 90,
+    Rounding = 0,
 
-    if AutoSafeConnection then
-        AutoSafeConnection:Disconnect()
-        AutoSafeConnection = nil
+    Callback = function(Value)
+        SafeHealthPercent = Value
+
+        if ReturnHealthPercent <= SafeHealthPercent then
+            ReturnHealthPercent = math.min(
+                SafeHealthPercent + 10,
+                100
+            )
+
+            Fluent:Notify({
+                Title = "Configuração",
+                Content = "Retorno ajustado para " ..
+                    ReturnHealthPercent .. "%",
+                Duration = 3
+            })
+        end
     end
-
-    State = "NORMAL"
-
-    print("Auto Safe desativado")
-
-end
+})
 
 --==================================================
--- FLUENT TOGGLE
+-- SLIDER: VIDA PARA RETORNAR
+--==================================================
+
+ChestTab:AddSlider("ReturnHealth", {
+    Title = "Vida para Retornar (%)",
+    Description = "Vida necessária para voltar ao Leviathor",
+
+    Default = 90,
+    Min = 20,
+    Max = 100,
+    Rounding = 0,
+
+    Callback = function(Value)
+        ReturnHealthPercent = Value
+
+        if ReturnHealthPercent <= SafeHealthPercent then
+            SafeHealthPercent = math.max(
+                ReturnHealthPercent - 10,
+                10
+            )
+
+            Fluent:Notify({
+                Title = "Configuração",
+                Content = "Zona segura ajustada para " ..
+                    SafeHealthPercent .. "%",
+                Duration = 3
+            })
+        end
+    end
+})
+
+--==================================================
+-- TOGGLE PRINCIPAL
 --==================================================
 
 ChestTab:AddToggle("AutoSafeOrbit", {
     Title = "Auto Safe + Orbit",
-
-    Description = "30%: Starter Island | 90%: Leviathor",
+    Description = "Vai à ilha com pouca vida e retorna ao chefe",
 
     Default = false,
 
     Callback = function(Value)
 
-        AutoSafeEnabled = Value
-
         if Value then
-
+            AutoSafeEnabled = true
             IniciarAutoSafe()
 
             Fluent:Notify({
@@ -758,9 +835,7 @@ ChestTab:AddToggle("AutoSafeOrbit", {
                 Content = "Sistema ativado!",
                 Duration = 3
             })
-
         else
-
             PararAutoSafe()
 
             Fluent:Notify({
@@ -768,14 +843,11 @@ ChestTab:AddToggle("AutoSafeOrbit", {
                 Content = "Sistema desativado!",
                 Duration = 3
             })
-
         end
-
     end
 })
 
 
---==================================================
 -- SELETOR DE TOOLS + AUTO EQUIPAR
 --==================================================
 
