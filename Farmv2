@@ -150,74 +150,239 @@ Title = "Farmzin",
 Icon = "box"
 })
 
--- ABA FARM DE DUNGEON
+-- FARM DE DUNGEON
 
-local DungeonTab = Window:AddTab({
-    Title = "Farm de Dungeon",
-    Icon = "castle"
-})
+local DungeonTab = DungeonTab
+
+local DungeonFolder = game:GetService("ReplicatedStorage"):WaitForChild("Dungeon")
+local DungeonVote = DungeonFolder:WaitForChild("Vote")
+
+local DungeonArena = workspace:WaitForChild("DungeonArena_1")
+local DungeonEnemies = DungeonArena:WaitForChild("DungeonEnemies")
 
 -- CONFIGURAÇÕES
-local DungeonMode = "Normal"
-local AutoSkipDungeon = false
-local SkipQuantidade = 100
-local WaveLimite = 50
-local FarmDungeon = false
 
--- MODO
+local DungeonMode = "Normal"
+local SkipQuantidade = 1
+local WaveLimite = 50
+
+local FarmDungeonEnabled = false
+local OrbitConnection = nil
+local OrbitAngle = 0
+
+local OrbitHeight = 20
+local OrbitRadius = 18
+local OrbitSpeed = 1.5
+
+-- LOCALIZAR ROOT
+
+local function GetDungeonRoot()
+    local Character = Player.Character
+
+    if not Character then
+        return nil
+    end
+
+    return Character:FindFirstChild("HumanoidRootPart")
+end
+
+-- CENTRO DOS INIMIGOS
+
+local function GetDungeonCenter()
+    local Total = Vector3.zero
+    local Count = 0
+
+    for _, Enemy in ipairs(DungeonEnemies:GetChildren()) do
+        if Enemy:IsA("Model") then
+            local Root = Enemy.PrimaryPart
+                or Enemy:FindFirstChild("HumanoidRootPart")
+                or Enemy:FindFirstChildWhichIsA("BasePart", true)
+
+            if Root then
+                Total += Root.Position
+                Count += 1
+            end
+        end
+    end
+
+    if Count == 0 then
+        return nil
+    end
+
+    return Total / Count
+end
+
+-- PARAR MOVIMENTAÇÃO
+
+local function PararDungeonOrbit()
+    if OrbitConnection then
+        OrbitConnection:Disconnect()
+        OrbitConnection = nil
+    end
+end
+
+-- INICIAR MOVIMENTAÇÃO
+
+local function IniciarDungeonOrbit()
+    if OrbitConnection then
+        return
+    end
+
+    OrbitConnection = RunService.Heartbeat:Connect(function(DeltaTime)
+        if not FarmDungeonEnabled then
+            return
+        end
+
+        local Root = GetDungeonRoot()
+        local Center = GetDungeonCenter()
+
+        if not Root or not Center then
+            return
+        end
+
+        OrbitAngle += OrbitSpeed * DeltaTime
+
+        local TargetPosition = Center + Vector3.new(
+            math.cos(OrbitAngle) * OrbitRadius,
+            OrbitHeight,
+            math.sin(OrbitAngle) * OrbitRadius
+        )
+
+        Root.AssemblyLinearVelocity = Vector3.zero
+        Root.AssemblyAngularVelocity = Vector3.zero
+
+        Root.CFrame = CFrame.lookAt(TargetPosition, Center)
+    end)
+end
+
+-- CONTROLES DA INTERFACE
+
 DungeonTab:AddDropdown("DungeonMode", {
     Title = "Modo da Dungeon",
     Values = {"Normal", "Infinity"},
     Default = "Normal",
+
     Callback = function(Value)
         DungeonMode = Value
     end
 })
 
--- QUANTIDADE DE SKIP
+DungeonTab:AddSlider("DungeonOrbitHeight", {
+    Title = "Altura do voo",
+    Default = 20,
+    Min = 5,
+    Max = 60,
+    Rounding = 0,
+
+    Callback = function(Value)
+        OrbitHeight = Value
+    end
+})
+
+DungeonTab:AddSlider("DungeonOrbitRadius", {
+    Title = "Distância dos inimigos",
+    Default = 18,
+    Min = 5,
+    Max = 60,
+    Rounding = 0,
+
+    Callback = function(Value)
+        OrbitRadius = Value
+    end
+})
+
+DungeonTab:AddSlider("DungeonOrbitSpeed", {
+    Title = "Velocidade da rotação",
+    Default = 15,
+    Min = 1,
+    Max = 50,
+    Rounding = 0,
+
+    Callback = function(Value)
+        OrbitSpeed = Value / 10
+    end
+})
+
 DungeonTab:AddSlider("SkipQuantidade", {
     Title = "Quantidade de Skip",
-    Description = "Quantidade solicitada",
-    Default = 100,
+    Default = 1,
     Min = 1,
     Max = 100,
     Rounding = 0,
+
     Callback = function(Value)
         SkipQuantidade = Value
     end
 })
 
--- AUTO SKIP
-DungeonTab:AddToggle("AutoSkipDungeon", {
-    Title = "Auto Skip",
-    Default = false,
-    Callback = function(Value)
-        AutoSkipDungeon = Value
-    end
-})
-
--- WAVE LIMITE
 DungeonTab:AddInput("WaveLimite", {
     Title = "Parar na Wave",
     Default = "50",
     Placeholder = "Digite a Wave",
     Numeric = true,
     Finished = true,
+
     Callback = function(Value)
         WaveLimite = math.max(1, tonumber(Value) or 50)
     end
 })
 
--- FARM DUNGEON
-DungeonTab:AddToggle("FarmDungeon", {
-    Title = "Farm Dungeon",
-    Description = "Controle do ciclo automático",
-    Default = false,
-    Callback = function(Value)
-        FarmDungeon = Value
+-- VOTAÇÃO DE MODO
+
+DungeonTab:AddButton({
+    Title = "Selecionar modo",
+    Callback = function()
+        DungeonVote:FireServer(DungeonMode)
     end
 })
 
+-- SKIP MANUAL
+
+DungeonTab:AddButton({
+    Title = "Executar Skip",
+    Callback = function()
+        DungeonVote:FireServer("Skip", SkipQuantidade)
+    end
+})
+
+-- RETRY MANUAL
+
+DungeonTab:AddButton({
+    Title = "Retry",
+    Callback = function()
+        DungeonVote:FireServer("Retry")
+    end
+})
+
+-- FARM DUNGEON
+
+DungeonTab:AddToggle("FarmDungeon", {
+    Title = "Farm Dungeon",
+    Description = "Ativa ou desativa o voo orbital.",
+    Default = false,
+
+    Callback = function(Value)
+        FarmDungeonEnabled = Value
+
+        if Value then
+            IniciarDungeonOrbit()
+
+            Fluent:Notify({
+                Title = "Farm Dungeon",
+                Content = "Movimentação ativada!",
+                Duration = 3
+            })
+        else
+            PararDungeonOrbit()
+
+            Fluent:Notify({
+                Title = "Farm Dungeon",
+                Content = "Movimentação desativada!",
+                Duration = 3
+            })
+        end
+    end
+})
 
 local SettingsTab = Window:AddTab({
 Title = "Configurações",
