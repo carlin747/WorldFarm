@@ -1144,33 +1144,59 @@ local function TrocarServidor()
     local Ok, Dados = pcall(function()
         local Url = "https://games.roblox.com/v1/games/" .. game.PlaceId
             .. "/servers/Public?limit=100"
-        return HttpService:JSONDecode(game:HttpGet(Url))
+        return game:GetService("HttpService"):JSONDecode(game:HttpGet(Url))
     end)
 
     if not Ok or not Dados.data then
         return warn("Não foi possível listar os servidores")
     end
 
+    local Opcoes = {}
+
     for _, Server in ipairs(Dados.data) do
         if Server.id ~= game.JobId and Server.playing < Server.maxPlayers then
-            game:GetService("TeleportService"):TeleportToPlaceInstance(
-                game.PlaceId, Server.id, Player
-            )
-            return
+            table.insert(Opcoes, Server.id)
         end
     end
 
-    warn("Nenhum outro servidor com vaga")
+    if #Opcoes == 0 then
+        return warn("Nenhum outro servidor com vaga")
+    end
+
+    game:GetService("TeleportService"):TeleportToPlaceInstance(
+        game.PlaceId, Opcoes[math.random(#Opcoes)], Player
+    )
 end
 
-ChestTab:AddToggle("TrocarAposGuardar", {
-    Title = "Trocar de servidor depois de coletar o bau",
+-- TROCAR QUANDO NÃO HOUVER BAÚ
+local TrocarSemBau = false
+
+ChestTab:AddToggle("TrocarSemBau", {
+    Title = "Trocar servidor(funciona apenas se estiver ativado o auto bau)",
     Default = false,
     Callback = function(Value)
-        TrocarAposGuardar = Value
-        GuardouItem = false
+        TrocarSemBau = Value
     end
 })
+
+task.spawn(function()
+    local SemBauDesde = nil
+
+    while true do
+        if TrocarSemBau and AutoChest and not FindChest() then
+            SemBauDesde = SemBauDesde or os.clock()
+
+            if os.clock() - SemBauDesde >= 20 then
+                TrocarServidor()
+                SemBauDesde = os.clock() -- se falhar, tenta após 20s
+            end
+        else
+            SemBauDesde = nil
+        end
+
+        task.wait(1)
+    end
+end)
 
 --==================================================
 -- AUTO STORAGE
