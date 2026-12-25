@@ -2026,6 +2026,27 @@ Duration = 3
 end
 
 })
+-- AUTO EXECUTE
+local AutoExec = false
+local JaNaFila = false
+local Fila = queue_on_teleport or (syn and syn.queue_on_teleport)
+
+SettingsTab:AddToggle("AutoExecute", {
+    Title = "Auto Execute",
+    Description = "Reabre o script após trocar de servidor",
+    Default = false,
+    Callback = function(Value)
+        AutoExec = Value
+    end
+})
+
+Player.OnTeleport:Connect(function()
+    if AutoExec and Fila and not JaNaFila then
+        JaNaFila = true
+        Fila('loadstring(readfile("worldfarm.lua"))()')
+    end
+end)
+
 -- CONFIGURAÇÕES FLUENT
 
 SaveManager:SetLibrary(Fluent)
