@@ -596,7 +596,7 @@ local Player = Players.LocalPlayer
 local WebhookURL = ""
 local WebhookAtivo = false
 local NotificarAdicionados = true
-local NotificarRemovidos = true
+local NotificarRemovidos = false -- evita repetir os itens guardados
 local MonitorId = 0
 
 local Request = request or http_request
@@ -785,37 +785,14 @@ WebhookTab:AddToggle("WebhookEnabled", {
             return Avisar("Requisição HTTP indisponível.")
         end
 
+        -- o save pode ligar o toggle antes de carregar a URL,
+        -- por isso ele continua ligado e envia quando a URL chegar
         if WebhookURL == "" then
-            WebhookAtivo = false
-            return Avisar("Insira a URL primeiro.")
+            Avisar("Insira a URL do Webhook.")
         end
 
         IniciarMonitoramento()
         Avisar("Monitoramento ativado!")
-    end
-})
-
-WebhookTab:AddToggle("ItemAdded", {
-    Title = "Itens adicionados",
-    Default = true,
-    Callback = function(Value)
-        NotificarAdicionados = Value
-    end
-})
-
-WebhookTab:AddToggle("ItemRemoved", {
-    Title = "Itens removidos",
-    Default = true,
-    Callback = function(Value)
-        NotificarRemovidos = Value
-    end
-})
-
-WebhookTab:AddToggle("ItemStored", {
-    Title = "Itens guardados",
-    Default = true,
-    Callback = function(Value)
-        NotificarGuardar = Value
     end
 })
 
@@ -834,6 +811,7 @@ WebhookTab:AddButton({
         Avisar(Success and "Mensagem enviada!" or "Falha no envio.")
     end
 })
+
 
 --==================================================
 -- AUTO BAÚ
