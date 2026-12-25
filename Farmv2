@@ -1138,9 +1138,47 @@ ChestTab:AddToggle("AutoChest", {
 --==================================================
 
 local TrocarAposGuardar = false
+local TrocarSemBau = false
 local GuardouItem = false
+local TempoSemBau = 20 -- segundos sem baú antes de trocar
+
+local ArquivoHistorico = "worldfarm_servidores.json"
+local Visitados = {}
+
+-- Carrega os servidores já visitados
+pcall(function()
+    if isfile(ArquivoHistorico) then
+        Visitados = game:GetService("HttpService"):JSONDecode(
+            readfile(ArquivoHistorico)
+        )
+    end
+end)
+
+local function Visitou(Id)
+    return table.find(Visitados, Id) ~= nil
+end
+
+local function MarcarVisitado(Id)
+    if not Visitou(Id) then
+        table.insert(Visitados, Id)
+    end
+
+    -- mantém só os 50 últimos
+    while #Visitados > 50 do
+        table.remove(Visitados, 1)
+    end
+
+    pcall(function()
+        writefile(
+            ArquivoHistorico,
+            game:GetService("HttpService"):JSONEncode(Visitados)
+        )
+    end)
+end
 
 local function TrocarServidor()
+    MarcarVisitado(game.JobId)
+
     local Ok, Dados = pcall(function()
         local Url = "https://games.roblox.com/v1/games/" .. game.PlaceId
             .. "/servers/Public?limit=100"
@@ -1151,28 +1189,48 @@ local function TrocarServidor()
         return warn("Não foi possível listar os servidores")
     end
 
-    local Opcoes = {}
+    local ComVaga = {}
+    local Novos = {}
 
     for _, Server in ipairs(Dados.data) do
         if Server.id ~= game.JobId and Server.playing < Server.maxPlayers then
-            table.insert(Opcoes, Server.id)
+            table.insert(ComVaga, Server.id)
+
+            if not Visitou(Server.id) then
+                table.insert(Novos, Server.id)
+            end
         end
     end
+
+    -- prefere um servidor ainda não visitado
+    local Opcoes = #Novos > 0 and Novos or ComVaga
 
     if #Opcoes == 0 then
         return warn("Nenhum outro servidor com vaga")
     end
 
-    game:GetService("TeleportService"):TeleportToPlaceInstance(
-        game.PlaceId, Opcoes[math.random(#Opcoes)], Player
-    )
+    local Success, Error = pcall(function()
+        game:GetService("TeleportService"):TeleportToPlaceInstance(
+            game.PlaceId, Opcoes[math.random(#Opcoes)], Player
+        )
+    end)
+
+    if not Success then
+        warn("Erro ao teleportar:", Error)
+    end
 end
 
--- TROCAR QUANDO NÃO HOUVER BAÚ
-local TrocarSemBau = false
+ChestTab:AddToggle("TrocarAposGuardar", {
+    Title = "Trocar servidor após guardar",
+    Default = false,
+    Callback = function(Value)
+        TrocarAposGuardar = Value
+        GuardouItem = false
+    end
+})
 
 ChestTab:AddToggle("TrocarSemBau", {
-    Title = "Trocar servidor(funciona apenas se estiver ativado o auto bau)",
+    Title = "Trocar servidor sem baú",
     Default = false,
     Callback = function(Value)
         TrocarSemBau = Value
@@ -1186,9 +1244,9 @@ task.spawn(function()
         if TrocarSemBau and AutoChest and not FindChest() then
             SemBauDesde = SemBauDesde or os.clock()
 
-            if os.clock() - SemBauDesde >= 20 then
+            if os.clock() - SemBauDesde >= TempoSemBau then
                 TrocarServidor()
-                SemBauDesde = os.clock() -- se falhar, tenta após 20s
+                SemBauDesde = os.clock() -- se falhar, tenta de novo depois
             end
         else
             SemBauDesde = nil
