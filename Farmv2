@@ -2043,7 +2043,7 @@ SettingsTab:AddToggle("AutoExecute", {
 Player.OnTeleport:Connect(function()
     if AutoExec and Fila and not JaNaFila then
         JaNaFila = true
-        Fila('loadstring(readfile("worldfarm.lua"))()')
+       Fila('loadstring(game:HttpGet("https://raw.githubusercontent.com/carlin747/WorldFarm/main/Farmv2"))()')
     end
 end)
 
