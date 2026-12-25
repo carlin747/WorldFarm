@@ -2031,8 +2031,8 @@ Duration = 3
 end
 
 })
+
 -- AUTO EXECUTE
-local AutoExec = false
 local JaNaFila = false
 local Fila = queue_on_teleport or (syn and syn.queue_on_teleport)
 
@@ -2041,16 +2041,27 @@ SettingsTab:AddToggle("AutoExecute", {
     Description = "Reabre o script após trocar de servidor",
     Default = false,
     Callback = function(Value)
-        AutoExec = Value
+        if not Value or JaNaFila then
+            return
+        end
+
+        if not Fila then
+            Fluent:Notify({
+                Title = "Auto Execute",
+                Content = "Executor sem queue_on_teleport.",
+                Duration = 5
+            })
+            return
+        end
+
+        JaNaFila = true
+        Fila([[
+            if not game:IsLoaded() then game.Loaded:Wait() end
+            task.wait(5)
+            loadstring(game:HttpGet("https://raw.githubusercontent.com/carlin747/WorldFarm/main/Farmv2"))()
+        ]])
     end
 })
-
-Player.OnTeleport:Connect(function()
-    if AutoExec and Fila and not JaNaFila then
-        JaNaFila = true
-       Fila('loadstring(game:HttpGet("https://raw.githubusercontent.com/carlin747/WorldFarm/main/Farmv2"))()')
-    end
-end)
 
 -- CONFIGURAÇÕES FLUENT
 
