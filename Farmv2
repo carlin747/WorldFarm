@@ -1181,6 +1181,7 @@ local function AutoStore()
         local Character = Player.Character or Player.CharacterAdded:Wait()
         local Humanoid = Character:WaitForChild("Humanoid")
         local Backpack = Player:WaitForChild("Backpack")
+        local Antes = ContarItens() -- inventário antes de guardar
 
         for _, ItemData in ipairs(ItemsFolder:GetChildren()) do
             if not AutoStorage or PausarLeviathorPorBau then
@@ -1218,6 +1219,12 @@ local function AutoStore()
         -- Guardar todos os itens restantes somente se não houver baú
         if not PausarLeviathorPorBau then
             Inventory:InvokeServer("StoreAll")
+        end
+
+        task.wait(0.5)
+
+        if Humanoid.Health > 0 then
+            NotificarGuardados(Antes)
         end
     end, debug.traceback)
 
