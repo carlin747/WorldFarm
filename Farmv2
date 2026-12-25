@@ -1134,6 +1134,45 @@ ChestTab:AddToggle("AutoChest", {
 })
 
 --==================================================
+-- TROCA DE SERVIDOR
+--==================================================
+
+local TrocarAposGuardar = false
+local GuardouItem = false
+
+local function TrocarServidor()
+    local Ok, Dados = pcall(function()
+        local Url = "https://games.roblox.com/v1/games/" .. game.PlaceId
+            .. "/servers/Public?limit=100"
+        return HttpService:JSONDecode(game:HttpGet(Url))
+    end)
+
+    if not Ok or not Dados.data then
+        return warn("Não foi possível listar os servidores")
+    end
+
+    for _, Server in ipairs(Dados.data) do
+        if Server.id ~= game.JobId and Server.playing < Server.maxPlayers then
+            game:GetService("TeleportService"):TeleportToPlaceInstance(
+                game.PlaceId, Server.id, Player
+            )
+            return
+        end
+    end
+
+    warn("Nenhum outro servidor com vaga")
+end
+
+ChestTab:AddToggle("TrocarAposGuardar", {
+    Title = "Trocar de servidor depois de coletar o bau",
+    Default = false,
+    Callback = function(Value)
+        TrocarAposGuardar = Value
+        GuardouItem = false
+    end
+})
+
+--==================================================
 -- AUTO STORAGE
 --==================================================
 
