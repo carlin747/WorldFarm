@@ -1140,7 +1140,7 @@ ChestTab:AddToggle("AutoChest", {
 local TrocarAposGuardar = false
 local TrocarSemBau = false
 local GuardouItem = false
-local TempoSemBau = 20 -- segundos sem baú antes de trocar
+local TempoSemBau = 5 -- segundos sem baú antes de trocar
 
 local ArquivoHistorico = "worldfarm_servidores.json"
 local Visitados = {}
@@ -1220,20 +1220,14 @@ local function TrocarServidor()
     end
 end
 
-ChestTab:AddToggle("TrocarAposGuardar", {
-    Title = "Trocar servidor após guardar",
+ChestTab:AddToggle("TrocarServidor", {
+    Title = "Trocar de servidor",
+    Description = "Troca após guarda os itens do bau(ative auto storage tbm)",
     Default = false,
     Callback = function(Value)
         TrocarAposGuardar = Value
-        GuardouItem = false
-    end
-})
-
-ChestTab:AddToggle("TrocarSemBau", {
-    Title = "Trocar servidor sem baú",
-    Default = false,
-    Callback = function(Value)
         TrocarSemBau = Value
+        GuardouItem = false
     end
 })
 
