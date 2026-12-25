@@ -1757,50 +1757,130 @@ SettingsTab:AddToggle("AutoEquip", {
 
 RefreshTools()
 
+--==================================================
 -- AUTO SKILLS (Z, X, C, V, B, N, M)
+--==================================================
 
-local VirtualInputManager =
-    game:GetService("VirtualInputManager")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local UserInputService = game:GetService("UserInputService")
 
-local AutoSkills = {
-    "Z", "X", "C", "V", "B", "N", "M"
-}
-
+local AutoSkills = {"Z", "X", "C", "V", "B", "N", "M"}
 local SkillEnabled = {}
 local SkillInterval = 1
 
-for _, KeyName in ipairs(AutoSkills) do
+local SkillRenascer = "Z"
+local SkillRenascerAtiva = false
+local ToolNaMorte = nil
 
+local function PodeUsarSkill()
+    local Character = Player.Character
+    local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+
+    return Humanoid ~= nil and Humanoid.Health > 0
+        and not UserInputService:GetFocusedTextBox()
+end
+
+local function ApertarTecla(KeyName)
+    local KeyCode = Enum.KeyCode[KeyName]
+    VirtualInputManager:SendKeyEvent(true, KeyCode, false, game)
+    task.wait(0.1)
+    VirtualInputManager:SendKeyEvent(false, KeyCode, false, game)
+end
+
+-- AUTO (em loop)
+for _, KeyName in ipairs(AutoSkills) do
     SettingsTab:AddToggle("AutoSkill_" .. KeyName, {
         Title = "Auto " .. KeyName,
         Default = false,
-
         Callback = function(Value)
             SkillEnabled[KeyName] = Value
-
-            if Value then
-                task.spawn(function()
-                    while SkillEnabled[KeyName] do
-                        local KeyCode =
-                            Enum.KeyCode[KeyName]
-
-                        VirtualInputManager:SendKeyEvent(
-                            true, KeyCode, false, game
-                        )
-
-                        task.wait(0.1)
-
-                        VirtualInputManager:SendKeyEvent(
-                            false, KeyCode, false, game
-                        )
-
-                        task.wait(SkillInterval)
-                    end
-                end)
-            end
         end
     })
 end
+
+task.spawn(function()
+    while true do
+        for _, KeyName in ipairs(AutoSkills) do
+            -- a tecla de renascer fica fora do loop para não desativar a skill
+            local Reservada = SkillRenascerAtiva and KeyName == SkillRenascer
+
+            if SkillEnabled[KeyName] and not Reservada and PodeUsarSkill() then
+                ApertarTecla(KeyName)
+                task.wait(0.2) -- evita uma skill atropelar a outra
+            end
+        end
+
+        task.wait(SkillInterval)
+    end
+end)
+
+--==================================================
+-- SKILL UMA VEZ AO RENASCER
+--==================================================
+
+SettingsTab:AddDropdown("SkillRenascerTecla", {
+    Title = "Tecla ao renascer",
+    Values = AutoSkills,
+    Default = SkillRenascer,
+    Callback = function(Value)
+        SkillRenascer = Value
+    end
+})
+
+SettingsTab:AddToggle("SkillRenascerAtiva", {
+    Title = "Usar skill ao renascer",
+    Default = false,
+    Callback = function(Value)
+        SkillRenascerAtiva = Value
+    end
+})
+
+local function ObservarMorte(Character)
+    local Humanoid = Character:WaitForChild("Humanoid", 10)
+
+    if not Humanoid then
+        return
+    end
+
+    -- guarda a Tool que estava na mão ao morrer
+    Humanoid.Died:Connect(function()
+        local Tool = Character:FindFirstChildOfClass("Tool")
+        ToolNaMorte = Tool and Tool.Name
+    end)
+end
+
+local function AoRenascer(Character)
+    ObservarMorte(Character)
+    task.wait(2) -- tempo para as skills carregarem
+
+    if not SkillRenascerAtiva or not ToolNaMorte
+        or Player.Character ~= Character then
+        return
+    end
+
+    local Humanoid = Character:FindFirstChildOfClass("Humanoid")
+    local Backpack = Player:WaitForChild("Backpack")
+    local Tool = Character:FindFirstChild(ToolNaMorte)
+        or Backpack:WaitForChild(ToolNaMorte, 5)
+
+    if not Humanoid or not Tool then
+        return
+    end
+
+    Humanoid:EquipTool(Tool)
+    task.wait(0.5)
+
+    if Tool.Parent == Character and PodeUsarSkill() then
+        ApertarTecla(SkillRenascer)
+    end
+end
+
+Player.CharacterAdded:Connect(AoRenascer)
+
+if Player.Character then
+    task.spawn(ObservarMorte, Player.Character)
+end
+
 
 -- DIMINUI GRÁFICO
 
