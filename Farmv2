@@ -559,7 +559,7 @@ task.spawn(function()
 
         PausadoPorWave = Wave ~= nil and Wave > WaveLimite
 
-        if PausadoPorWave and RetornarDungeon and os.clock() - UltimoRetry >= 5 then
+         if RetornarDungeon and os.clock() - UltimoRetry >= 5 then
             EnviarDungeonVote("Retry")
             UltimoRetry = os.clock()
         end
