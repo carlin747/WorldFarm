@@ -383,59 +383,40 @@ end
 -- ENTRADA E INÍCIO AUTOMÁTICO
 --==================================================
 
+local FarmLoopId = 0
+
+local function EstaNaDungeon()
+    local RunName = DungeonPlayer:GetAttribute("DungeonRun")
+    return RunName ~= nil and RunName ~= ""
+end
+
 local function IniciarFarmDungeon()
+    FarmLoopId += 1
+    local MeuId = FarmLoopId
+
     task.spawn(function()
-        -- Se já estiver na Dungeon, não retorna ao portal.
-        if not EncontrarInimigos() then
-            local Success = IrAtePortal()
+        while FarmDungeon and MeuId == FarmLoopId do
+            if EstaNaDungeon() then
+                IniciarDungeonOrbit()
+                task.wait(1)
+            else
+                PararDungeonOrbit() -- não puxa o jogador de volta à Arena
 
-            if not Success then
-                FarmDungeon = false
-                return
+                if IrAtePortal() then
+                    -- espera o jogo teleportar o jogador
+                    local Timeout = os.clock() + 15
+
+                    while FarmDungeon
+                        and MeuId == FarmLoopId
+                        and not EstaNaDungeon()
+                        and os.clock() < Timeout do
+
+                        task.wait(0.25)
+                    end
+                else
+                    task.wait(3)
+                end
             end
-
-            Fluent:Notify({
-                Title = "Farm Dungeon",
-                Content = "Interação com o portal solicitada.",
-                Duration = 3
-            })
-
-            -- Aguardar a Arena aparecer.
-            local Timeout = os.clock() + 30
-
-            while FarmDungeon
-                and not EncontrarInimigos()
-                and os.clock() < Timeout do
-
-                task.wait(0.25)
-            end
-        end
-
-        if not FarmDungeon then
-            return
-        end
-
-        if not EncontrarInimigos() then
-            Fluent:Notify({
-                Title = "Farm Dungeon",
-                Content = "A Arena não foi encontrada.",
-                Duration = 4
-            })
-
-            FarmDungeon = false
-            return
-        end
-
-        task.wait(1)
-
-        if FarmDungeon then
-            IniciarDungeonOrbit()
-
-            Fluent:Notify({
-                Title = "Farm Dungeon",
-                Content = "Movimentação orbital iniciada!",
-                Duration = 3
-            })
         end
     end)
 end
@@ -602,7 +583,6 @@ DungeonTab:AddToggle("FarmDungeon", {
         end
     end
 })
-
 
 -- Webhook Discord
 
