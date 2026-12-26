@@ -1778,7 +1778,7 @@ end)
 --==================================================
 
 SettingsTab:AddDropdown("SkillRenascerTecla", {
-    Title = "Skill",
+    Title = "Selecionar skill",
     Values = AutoSkills,
     Default = SkillRenascer,
     Callback = function(Value)
@@ -1787,7 +1787,7 @@ SettingsTab:AddDropdown("SkillRenascerTecla", {
 })
 
 SettingsTab:AddToggle("SkillRenascerAtiva", {
-    Title = "Usar skill ao Respawnar",
+    Title = "Ativar skill ao renascer",
     Default = false,
     Callback = function(Value)
         SkillRenascerAtiva = Value
@@ -1795,7 +1795,7 @@ SettingsTab:AddToggle("SkillRenascerAtiva", {
 })
 
 local function AoRenascer(Character)
-    task.wait(2) -- tempo após renascer
+    task.wait(5) -- tempo após renascer
 
     -- espera até 15 segundos por uma Tool na mão
     local Limite = os.clock() + 15
@@ -1815,85 +1815,6 @@ local function AoRenascer(Character)
 end
 
 Player.CharacterAdded:Connect(AoRenascer)
-
---==================================================
--- SKILL UMA VEZ AO RENASCER
---==================================================
-local EsperaSkill = 2
-
-SettingsTab:AddSlider("SkillRenascerEspera", {
-    Title = "Escolha os segundos para quando morrer",
-    Default = 2,
-    Min = 1,
-    Max = 15,
-    Rounding = 0,
-    Callback = function(Value)
-        EsperaSkill = Value
-    end
-})
-
-SettingsTab:AddDropdown("SkillRenascerTecla", {
-    Title = "Tecla",
-    Values = AutoSkills,
-    Default = SkillRenascer,
-    Callback = function(Value)
-        SkillRenascer = Value
-    end
-})
-
-SettingsTab:AddToggle("SkillRenascerAtiva", {
-    Title = "Usar skill depois de respawnar",
-    Default = false,
-    Callback = function(Value)
-        SkillRenascerAtiva = Value
-    end
-})
-
-local function ObservarMorte(Character)
-    local Humanoid = Character:WaitForChild("Humanoid", 10)
-
-    if not Humanoid then
-        return
-    end
-
-    -- guarda a Tool que estava na mão ao morrer
-    Humanoid.Died:Connect(function()
-        local Tool = Character:FindFirstChildOfClass("Tool")
-        ToolNaMorte = Tool and Tool.Name
-    end)
-end
-
-local function AoRenascer(Character)
-    ObservarMorte(Character)
-    task.wait(5) -- tempo para as skills carregarem
-
-    if not SkillRenascerAtiva or not ToolNaMorte
-        or Player.Character ~= Character then
-        return
-    end
-
-    local Humanoid = Character:FindFirstChildOfClass("Humanoid")
-    local Backpack = Player:WaitForChild("Backpack")
-    local Tool = Character:FindFirstChild(ToolNaMorte)
-        or Backpack:WaitForChild(ToolNaMorte, 5)
-
-    if not Humanoid or not Tool then
-        return
-    end
-
-    Humanoid:EquipTool(Tool)
-    task.wait(0.5)
-
-    if Tool.Parent == Character and PodeUsarSkill() then
-        ApertarTecla(SkillRenascer)
-    end
-end
-
-Player.CharacterAdded:Connect(AoRenascer)
-
-if Player.Character then
-    task.spawn(ObservarMorte, Player.Character)
-end
 
 
 -- DIMINUI GRÁFICO
