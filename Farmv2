@@ -1823,7 +1823,7 @@ end
 
 local function AoRenascer(Character)
     ObservarMorte(Character)
-    task.wait(2) -- tempo para as skills carregarem
+    task.wait(5) -- tempo para as skills carregarem
 
     if not SkillRenascerAtiva or not ToolNaMorte
         or Player.Character ~= Character then
