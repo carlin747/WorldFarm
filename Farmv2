@@ -1796,28 +1796,37 @@ SettingsTab:AddToggle("SkillRenascerAtiva", {
     end
 })
 
-local function AoRenascer(Character)
-    if not SkillRenascerAtiva then
-        return
-    end
+-- usa a skill uma vez depois de cada morte
+task.spawn(function()
+    local Pendente = false
+    local Anterior = Player.Character
 
-    -- espera até 20 segundos por uma Tool na mão
-    local Limite = os.clock() + 20
+    while true do
+        local Character = Player.Character
+        local Hum = Character and Character:FindFirstChildOfClass("Humanoid")
 
-    while SkillRenascerAtiva and Player.Character == Character
-        and os.clock() < Limite do
+        -- morreu ou ganhou um personagem novo
+        if Character ~= Anterior or (Hum and Hum.Health <= 0) then
+            Anterior = Character
+            Pendente = true
+        end
 
-        if Character:FindFirstChildOfClass("Tool") and PodeUsarSkill() then
+        if Pendente and SkillRenascerAtiva and PodeUsarSkill()
+            and Character:FindFirstChildOfClass("Tool") then
+
             task.wait(10) -- tempo para a skill carregar
-            ApertarTecla(SkillRenascer)
-            return
+
+            if Player.Character == Character and PodeUsarSkill()
+                and Character:FindFirstChildOfClass("Tool") then
+
+                ApertarTecla(SkillRenascer)
+                Pendente = false
+            end
         end
 
         task.wait(0.5)
     end
-end
-
-Player.CharacterAdded:Connect(AoRenascer)
+end)
 
 -- DIMINUI GRÁFICO
 
