@@ -1744,7 +1744,7 @@ end
 local function ApertarTecla(KeyName)
     local KeyCode = Enum.KeyCode[KeyName]
     VirtualInputManager:SendKeyEvent(true, KeyCode, false, game)
-    task.wait(0.1)
+    task.wait(0.2)
     VirtualInputManager:SendKeyEvent(false, KeyCode, false, game)
 end
 
@@ -1797,18 +1797,19 @@ SettingsTab:AddToggle("SkillRenascerAtiva", {
 })
 
 local function AoRenascer(Character)
-    task.wait(5) -- tempo após renascer
+    if not SkillRenascerAtiva then
+        return
+    end
 
-    -- espera até 15 segundos por uma Tool na mão
-    local Limite = os.clock() + 15
+    -- espera até 20 segundos por uma Tool na mão
+    local Limite = os.clock() + 20
 
-    while SkillRenascerAtiva and Player.Character == Character do
+    while SkillRenascerAtiva and Player.Character == Character
+        and os.clock() < Limite do
+
         if Character:FindFirstChildOfClass("Tool") and PodeUsarSkill() then
+            task.wait(1) -- tempo para a skill carregar
             ApertarTecla(SkillRenascer)
-            return
-        end
-
-        if os.clock() > Limite then
             return
         end
 
@@ -1817,7 +1818,6 @@ local function AoRenascer(Character)
 end
 
 Player.CharacterAdded:Connect(AoRenascer)
-
 
 -- DIMINUI GRÁFICO
 
