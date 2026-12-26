@@ -1679,7 +1679,9 @@ local function StartAutoEquip()
 
     task.spawn(function()
         while AutoEquipEnabled do
-            if not IsStorageBusy then
+            local Hum = Player.Character and Player.Character:FindFirstChildOfClass("Humanoid")
+
+if not IsStorageBusy and Hum and Hum.Health > 0 then
                 local Character = Player.Character
                 local Backpack = Player:FindFirstChild("Backpack")
 
