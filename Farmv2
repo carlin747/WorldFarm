@@ -1730,7 +1730,6 @@ local SkillInterval = 1
 
 local SkillRenascer = "Z"
 local SkillRenascerAtiva = false
-local ToolNaMorte = nil
 
 local function PodeUsarSkill()
     local Character = Player.Character
@@ -1773,6 +1772,49 @@ task.spawn(function()
         task.wait(SkillInterval)
     end
 end)
+
+--==================================================
+-- SKILL UMA VEZ AO RENASCER
+--==================================================
+
+SettingsTab:AddDropdown("SkillRenascerTecla", {
+    Title = "Skill",
+    Values = AutoSkills,
+    Default = SkillRenascer,
+    Callback = function(Value)
+        SkillRenascer = Value
+    end
+})
+
+SettingsTab:AddToggle("SkillRenascerAtiva", {
+    Title = "Usar skill ao Respawnar",
+    Default = false,
+    Callback = function(Value)
+        SkillRenascerAtiva = Value
+    end
+})
+
+local function AoRenascer(Character)
+    task.wait(2) -- tempo após renascer
+
+    -- espera até 15 segundos por uma Tool na mão
+    local Limite = os.clock() + 15
+
+    while SkillRenascerAtiva and Player.Character == Character do
+        if Character:FindFirstChildOfClass("Tool") and PodeUsarSkill() then
+            ApertarTecla(SkillRenascer)
+            return
+        end
+
+        if os.clock() > Limite then
+            return
+        end
+
+        task.wait(0.5)
+    end
+end
+
+Player.CharacterAdded:Connect(AoRenascer)
 
 --==================================================
 -- SKILL UMA VEZ AO RENASCER
