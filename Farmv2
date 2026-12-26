@@ -1808,7 +1808,7 @@ local function AoRenascer(Character)
         and os.clock() < Limite do
 
         if Character:FindFirstChildOfClass("Tool") and PodeUsarSkill() then
-            task.wait(1) -- tempo para a skill carregar
+            task.wait(10) -- tempo para a skill carregar
             ApertarTecla(SkillRenascer)
             return
         end
