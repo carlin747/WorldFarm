@@ -160,6 +160,7 @@ local DungeonTab = Window:AddTab({
     Icon = "castle"
 })
 
+
 --==================================================
 -- FARM DE DUNGEON
 --==================================================
@@ -179,6 +180,7 @@ local SkipQuantidade = 1
 local UsarSkipQuantidade = false
 local WaveLimite = 50
 local PausadoPorWave = false
+local LeviathorAtivo = false
 
 local AutoModeDungeon = false
 local AutoSkipDungeon = false
@@ -358,7 +360,7 @@ local function IniciarDungeonOrbit()
 
     OrbitConnection = DungeonServices.RunService.Heartbeat:Connect(
         function(DeltaTime)
-            if not FarmDungeon or PausadoPorWave then
+            if not FarmDungeon or PausadoPorWave or LeviathorAtivo then
                 return
             end
 
@@ -401,7 +403,10 @@ local function IniciarFarmDungeon()
 
     task.spawn(function()
         while FarmDungeon and MeuId == FarmLoopId do
-            if EstaNaDungeon() then
+            if LeviathorAtivo then
+                PararDungeonOrbit()
+                task.wait(1)
+            elseif EstaNaDungeon() then
                 IniciarDungeonOrbit()
                 task.wait(1)
             else
@@ -564,7 +569,7 @@ task.spawn(function()
 
         PausadoPorWave = Wave ~= nil and Wave > WaveLimite
 
-         if RetornarDungeon and os.clock() - UltimoRetry >= 5 then
+        if RetornarDungeon and not LeviathorAtivo and os.clock() - UltimoRetry >= 5 then
             EnviarDungeonVote("Retry")
             UltimoRetry = os.clock()
         end
@@ -588,6 +593,7 @@ DungeonTab:AddToggle("FarmDungeon", {
         end
     end
 })
+
 
 --==================================================
 -- WEBHOOK DISCORD
