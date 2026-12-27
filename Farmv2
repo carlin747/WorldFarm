@@ -1245,7 +1245,9 @@ ChestTab:AddToggle("AutoStorage", {
 
 
 -- Farm Leviathan
-
+--==================================================
+-- FARM LEVIATHOR
+--==================================================
 
 local BossFolder = Workspace
     :WaitForChild("World")
@@ -1262,26 +1264,20 @@ local BossName = "Leviathor [World Boss]"
 local IslandName = "Starter Island"
 
 -- Configurações
-
 local SafeHealthPercent = 50
 local ReturnHealthPercent = 90
-
 local SafeHeight = 20
 local OrbitHeight = 15
 local OrbitRadius = 8
 local OrbitSpeed = 1.5
 
 -- Estado
-
 local AutoSafeEnabled = false
 local AutoSafeConnection = nil
-
 local State = "OFF"
 local OrbitAngle = 0
 
-
 -- ENCONTRAR OBJETOS
-
 local function EncontrarBoss()
     return BossFolder:FindFirstChild(BossName, true)
 end
@@ -1299,9 +1295,6 @@ local function GetRoot(Model)
         or Model:FindFirstChild("HumanoidRootPart")
         or Model:FindFirstChildWhichIsA("BasePart", true)
 end
-
-
--- Posição das ilhas
 
 local function GetSafePosition()
     local Island = EncontrarIlha()
@@ -1326,8 +1319,21 @@ local function GetSafePosition()
     )
 end
 
--- TELEPORTAR PARA A ILHA
+local function PosicaoDeOrbita(Center)
+    return Center + Vector3.new(
+        math.cos(OrbitAngle) * OrbitRadius,
+        OrbitHeight,
+        math.sin(OrbitAngle) * OrbitRadius
+    )
+end
 
+local function Mover(Root, CF)
+    Root.AssemblyLinearVelocity = Vector3.zero
+    Root.AssemblyAngularVelocity = Vector3.zero
+    Root.CFrame = CF
+end
+
+-- TELEPORTAR PARA A ILHA
 local function TeleportarIlha(Root)
     local Position = GetSafePosition()
 
@@ -1335,46 +1341,27 @@ local function TeleportarIlha(Root)
         return false
     end
 
-    Root.AssemblyLinearVelocity = Vector3.zero
-    Root.AssemblyAngularVelocity = Vector3.zero
-    Root.CFrame = CFrame.new(Position)
-
+    Mover(Root, CFrame.new(Position))
     return true
 end
 
 -- TELEPORTAR PARA O LEVIATHOR
-
 local function TeleportarBoss(Root)
-    local Boss = EncontrarBoss()
-    local BossRoot = GetRoot(Boss)
+    local BossRoot = GetRoot(EncontrarBoss())
 
     if not BossRoot then
         return false
     end
 
     local Center = BossRoot.Position
-
-    local TargetPosition = Center + Vector3.new(
-        math.cos(OrbitAngle) * OrbitRadius,
-        OrbitHeight,
-        math.sin(OrbitAngle) * OrbitRadius
-    )
-
-    Root.AssemblyLinearVelocity = Vector3.zero
-    Root.AssemblyAngularVelocity = Vector3.zero
-
-    Root.CFrame = CFrame.lookAt(
-        TargetPosition,
-        Center
-    )
-
+    Mover(Root, CFrame.lookAt(PosicaoDeOrbita(Center), Center))
     return true
 end
 
 -- PARAR SISTEMA
-
 local function PararAutoSafe()
     AutoSafeEnabled = false
+    LeviathorAtivo = false
 
     if AutoSafeConnection then
         AutoSafeConnection:Disconnect()
@@ -1384,38 +1371,25 @@ local function PararAutoSafe()
     State = "OFF"
 end
 
-  -- INICIAR SISTEMA
-  
+-- INICIAR SISTEMA
 local function IniciarAutoSafe()
     if AutoSafeConnection then
         return
     end
 
-    local Character = Player.Character
-    local Humanoid = Character
-        and Character:FindFirstChildOfClass("Humanoid")
-
-    if not Humanoid or Humanoid.Health <= 0 then
-        warn("Personagem não está pronto.")
-        return
-    end
-
-    local HealthPercent =
-        Humanoid.Health / Humanoid.MaxHealth * 100
-
-    if HealthPercent <= SafeHealthPercent then
-        State = "SAFE"
-    else
-        State = "ORBIT"
-    end
+    State = "ORBIT"
 
     AutoSafeConnection = RunService.Heartbeat:Connect(function(DeltaTime)
-
         if not AutoSafeEnabled then
             return
-            end
-            
+        end
+
         if PausarLeviathorPorBau then
+            return
+        end
+
+        -- sem boss, não mexe no personagem (a Dungeon segue normal)
+        if not LeviathorAtivo then
             return
         end
 
@@ -1436,148 +1410,97 @@ local function IniciarAutoSafe()
             return
         end
 
-        local HealthPercent =
-            Humanoid.Health / Humanoid.MaxHealth * 100
+        local HealthPercent = Humanoid.Health / Humanoid.MaxHealth * 100
 
-        -- VIDA BAIXA: TELEPORTAR PARA A ILHA
-
-        if HealthPercent <= SafeHealthPercent
-            and State ~= "SAFE" then
-
+        -- VIDA BAIXA: IR PARA A ILHA
+        if HealthPercent <= SafeHealthPercent and State ~= "SAFE" then
             if TeleportarIlha(Root) then
                 State = "SAFE"
                 print("Teleportado para Starter Island")
             end
 
-        -- VIDA RECUPERADA: TELEPORTAR PARA O CHEFE
-
-        elseif HealthPercent >= ReturnHealthPercent
-            and State == "SAFE" then
-
+        -- VIDA RECUPERADA: VOLTAR AO CHEFE
+        elseif HealthPercent >= ReturnHealthPercent and State == "SAFE" then
             if TeleportarBoss(Root) then
                 State = "ORBIT"
                 print("Teleportado para Leviathor")
             end
         end
 
-        -- PERMANECER PARADO NA ILHA
-
         if State == "SAFE" then
-
-            local SafePosition = GetSafePosition()
-
-            if SafePosition then
-                Root.AssemblyLinearVelocity = Vector3.zero
-                Root.AssemblyAngularVelocity = Vector3.zero
-                Root.CFrame = CFrame.new(SafePosition)
-            end
-
-        -- VOAR E ORBITAR O LEVIATHOR
-
+            TeleportarIlha(Root)
         elseif State == "ORBIT" then
-
-            local Boss = EncontrarBoss()
-            local BossRoot = GetRoot(Boss)
-
-            if not BossRoot then
-                return
-            end
-
             OrbitAngle += OrbitSpeed * DeltaTime
-
-            local Center = BossRoot.Position
-
-            local TargetPosition = Center + Vector3.new(
-                math.cos(OrbitAngle) * OrbitRadius,
-                OrbitHeight,
-                math.sin(OrbitAngle) * OrbitRadius
-            )
-
-            Root.AssemblyLinearVelocity = Vector3.zero
-            Root.AssemblyAngularVelocity = Vector3.zero
-
-            Root.CFrame = CFrame.lookAt(
-                TargetPosition,
-                Center
-            )
+            TeleportarBoss(Root)
         end
     end)
 end
 
--- SLIDER: VIDA PARA ZONA SEGURA
+-- DETECTAR O LEVIATHOR VIVO
+task.spawn(function()
+    while true do
+        local Boss = EncontrarBoss()
+        local Hum = Boss and Boss:FindFirstChildOfClass("Humanoid")
 
+        LeviathorAtivo = AutoSafeEnabled and GetRoot(Boss) ~= nil
+            and (not Hum or Hum.Health > 0)
+
+        task.wait(0.5)
+    end
+end)
+
+-- SLIDER: VIDA PARA ZONA SEGURA
 ChestTab:AddSlider("SafeHealth", {
     Title = "Vida para Zona Segura (%)",
     Description = "Teleporta para Starter Island",
-
     Default = 50,
     Min = 10,
     Max = 90,
     Rounding = 0,
-
     Callback = function(Value)
         SafeHealthPercent = Value
 
         if ReturnHealthPercent <= SafeHealthPercent then
-            ReturnHealthPercent = math.min(
-                SafeHealthPercent + 10,
-                100
-            )
+            ReturnHealthPercent = math.min(SafeHealthPercent + 10, 100)
         end
     end
 })
 
 -- SLIDER: VIDA PARA RETORNAR
-
 ChestTab:AddSlider("ReturnHealth", {
     Title = "Vida para Retornar (%)",
     Description = "Teleporta de volta ao Leviathor",
-
     Default = 90,
     Min = 20,
     Max = 100,
     Rounding = 0,
-
     Callback = function(Value)
         ReturnHealthPercent = Value
 
         if ReturnHealthPercent <= SafeHealthPercent then
-            SafeHealthPercent = math.max(
-                ReturnHealthPercent - 10,
-                10
-            )
+            SafeHealthPercent = math.max(ReturnHealthPercent - 10, 10)
         end
     end
 })
 
 -- TOGGLE PRINCIPAL
-
 ChestTab:AddToggle("AutoSafeOrbit", {
     Title = "Farm leviathor",
-    Description = "farm automático ( recomendo ativar suto skill do jogo)",
-
+    Description = "farm automático (recomendo ativar auto skill do jogo)",
     Default = false,
-
     Callback = function(Value)
-
         if Value then
             AutoSafeEnabled = true
             IniciarAutoSafe()
-
-            Fluent:Notify({
-                Title = "Farm leviathor",
-                Content = "Sistema ativado!",
-                Duration = 3
-            })
         else
             PararAutoSafe()
-
-            Fluent:Notify({
-                Title = "Farm leviathor",
-                Content = "Sistema desativado!",
-                Duration = 3
-            })
         end
+
+        Fluent:Notify({
+            Title = "Farm leviathor",
+            Content = Value and "Sistema ativado!" or "Sistema desativado!",
+            Duration = 3
+        })
     end
 })
 
