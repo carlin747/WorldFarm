@@ -1221,7 +1221,8 @@ local function StartAutoStorage()
                 end
             end
 
-            if TrocarAposGuardar and GuardouItem and not IsStorageBusy
+            if TrocarAposGuardar and GuardouItem and not LeviathorAtivo
+                and not IsStorageBusy
                 and not PausarLeviathorPorBau and not FindChest() then
 
                 GuardouItem = false
@@ -1249,8 +1250,6 @@ ChestTab:AddToggle("AutoStorage", {
     end
 })
 
-
--- Farm Leviathan
 --==================================================
 -- FARM LEVIATHOR
 --==================================================
