@@ -1510,7 +1510,6 @@ ChestTab:AddToggle("AutoSafeOrbit", {
 })
 
 
-
 -- SELETOR DE TOOLS + AUTO EQUIPAR
 
 local SelectedTool = nil
