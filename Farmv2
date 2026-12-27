@@ -866,9 +866,7 @@ local function FindChest()
                 -- Mostrar mesmo com objetos na frente
                 Prompt.RequiresLineOfSight = false
 
-                print("Baú encontrado:", Number)
-                print("Prompt:", Prompt:GetFullName())
-                print("Distância:", Prompt.MaxActivationDistance)
+                
 
                 return Chest, Prompt
             end
