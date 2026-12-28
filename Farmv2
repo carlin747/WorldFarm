@@ -444,6 +444,10 @@ DungeonTab:AddDropdown("DungeonMode", {
 -- AUTO MODE
 --==================================================
 
+--==================================================
+-- AUTO MODE
+--==================================================
+
 DungeonTab:AddToggle("AutoModeDungeon", {
     Title = "Auto Mode",
     Default = AutoModeDungeon,
@@ -460,33 +464,53 @@ DungeonTab:AddToggle("AutoModeDungeon", {
 
         task.spawn(function()
             local UltimoRun = nil
+            local UltimaFase = nil
+            local PrecisaEnviar = true
             local UltimoEnvio = 0
 
             while AutoModeDungeon and MeuId == ModeLoopId do
                 local Run = GetDungeonRun()
 
-                if Run then
-                    local EntrouAgora = Run ~= UltimoRun
+                if not Run then
+                    UltimoRun = nil
+                    UltimaFase = nil
+                    PrecisaEnviar = true
+                    UltimoEnvio = 0
 
-                    if EntrouAgora then
+                else
+                    local Fase = Run:GetAttribute("Phase")
+
+                    if Run ~= UltimoRun then
                         UltimoRun = Run
+                        UltimaFase = Fase
+                        PrecisaEnviar = true
                         UltimoEnvio = 0
                     end
 
+                    if Fase == "Result" then
+                        PrecisaEnviar = true
+
+                    elseif UltimaFase == "Result" then
+                        PrecisaEnviar = true
+                        UltimoEnvio = 0
+                    end
+
+                    UltimaFase = Fase
+
                     local ModoAceito = Run:GetAttribute("Mode")
 
-                    if EntrouAgora
-                        or (
-                            ModoAceito ~= DungeonMode
-                            and os.clock() - UltimoEnvio >= 3
-                        ) then
+                    if PrecisaEnviar
+                        or ModoAceito ~= DungeonMode then
 
-                        EnviarDungeonVote(DungeonMode)
-                        UltimoEnvio = os.clock()
+                        if os.clock() - UltimoEnvio >= 3 then
+                            EnviarDungeonVote(DungeonMode)
+                            UltimoEnvio = os.clock()
+                        end
+
+                        if ModoAceito == DungeonMode then
+                            PrecisaEnviar = false
+                        end
                     end
-                else
-                    UltimoRun = nil
-                    UltimoEnvio = 0
                 end
 
                 task.wait(0.25)
