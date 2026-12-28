@@ -436,14 +436,12 @@ end
 --==================================================
 DungeonTab:AddDropdown("DungeonMode", {
     Title = "Modo da Dungeon",
-
     Values = {
         "Normal",
         "Infinity",
         "Nightmare",
         "NightmareInfinity"
     },
-
     Default = DungeonMode,
 
     Callback = function(Value)
