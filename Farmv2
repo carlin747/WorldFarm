@@ -435,10 +435,14 @@ end
 -- INTERFACE - FARM DE DUNGEON
 --==================================================
 
--- MODO DA DUNGEON
 DungeonTab:AddDropdown("DungeonMode", {
     Title = "Modo da Dungeon",
-    Values = {"Normal", "Infinity"},
+    Values = {
+        "Normal",
+        "Infinity",
+        "Nightmare",
+        "NightmareInfinity"
+    },
     Default = DungeonMode,
     Callback = function(Value)
         DungeonMode = Value
@@ -446,6 +450,7 @@ DungeonTab:AddDropdown("DungeonMode", {
 })
 
 -- AUTO MODE
+
 DungeonTab:AddToggle("AutoModeDungeon", {
     Title = "Auto Mode",
     Default = AutoModeDungeon,
@@ -461,6 +466,7 @@ DungeonTab:AddToggle("AutoModeDungeon", {
 
         task.spawn(function()
             while AutoModeDungeon and MeuId == ModeLoopId do
+
                 if EncontrarInimigos() then
                     EnviarDungeonVote(DungeonMode)
                 end
