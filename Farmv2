@@ -443,8 +443,9 @@ DungeonTab:AddDropdown("DungeonMode", {
         "NightmareInfinity"
     },
     Default = DungeonMode,
+
     Callback = function(Value)
-        DungeonMode = tostring(Value)
+        DungeonMode = Value
     end
 })
 
