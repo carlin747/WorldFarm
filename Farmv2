@@ -199,6 +199,7 @@ local OrbitSpeed = 1.5
 --==================================================
 -- VOTAÇÃO
 --==================================================
+
 local function EnviarDungeonVote(...)
     local Folder = DungeonServices.ReplicatedStorage:FindFirstChild("Dungeon")
     local Vote = Folder and Folder:FindFirstChild("Vote")
