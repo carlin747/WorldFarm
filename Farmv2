@@ -302,32 +302,35 @@ end
 
 local function GetDungeonCenter()
     local Folder = EncontrarInimigos()
+    local PlayerRoot = GetDungeonRoot()
 
-    if not Folder then
+    if not Folder or not PlayerRoot then
         return nil
     end
 
-    local Total = Vector3.zero
-    local Count = 0
+    local MelhorRoot = nil
+    local MenorDistancia = math.huge
 
     for _, Enemy in ipairs(Folder:GetChildren()) do
         if Enemy:IsA("Model") then
-            local Root = Enemy.PrimaryPart
+            local Humanoid = Enemy:FindFirstChildOfClass("Humanoid")
+
+            local EnemyRoot = Enemy.PrimaryPart
                 or Enemy:FindFirstChild("HumanoidRootPart")
                 or Enemy:FindFirstChildWhichIsA("BasePart", true)
 
-            if Root then
-                Total += Root.Position
-                Count += 1
+            if EnemyRoot and (not Humanoid or Humanoid.Health > 0) then
+                local Distancia = (PlayerRoot.Position - EnemyRoot.Position).Magnitude
+
+                if Distancia < MenorDistancia then
+                    MenorDistancia = Distancia
+                    MelhorRoot = EnemyRoot
+                end
             end
         end
     end
 
-    if Count == 0 then
-        return nil
-    end
-
-    return Total / Count
+    return MelhorRoot and MelhorRoot.Position or nil
 end
 
 --==================================================
