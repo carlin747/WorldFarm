@@ -434,7 +434,6 @@ end
 --==================================================
 -- INTERFACE - FARM DE DUNGEON
 --==================================================
-
 DungeonTab:AddDropdown("DungeonMode", {
     Title = "Modo da Dungeon",
     Values = {
@@ -445,7 +444,7 @@ DungeonTab:AddDropdown("DungeonMode", {
     },
     Default = DungeonMode,
     Callback = function(Value)
-        DungeonMode = Value
+        DungeonMode = tostring(Value)
     end
 })
 
