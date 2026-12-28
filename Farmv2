@@ -1514,6 +1514,304 @@ ChestTab:AddToggle("AutoSafeOrbit", {
 })
 
 
+--==================================================
+-- AUTO BOSS - SISTEMA INDEPENDENTE
+--==================================================
+
+local ExtraBossNames = {
+    "Krampus [Boss]",
+    "Stone Monkey [Boss]",
+    "Sea-Pinning Pillar"
+}
+
+local SelectedBossNames = {}
+local IndividualBossEnabled = {}
+
+local AutoBossSelected = false
+local AutoBossRunning = false
+local CurrentAutoBoss = nil
+
+local ExtraBossOrbitAngle = 0
+local ExtraBossOrbitHeight = 15
+local ExtraBossOrbitRadius = 8
+local ExtraBossOrbitSpeed = 1.5
+
+-- ENCONTRAR BOSSES DISPONÍVEIS
+
+local function GetExtraBossNames()
+    local Names = {}
+    local Found = {}
+
+    for _, Object in ipairs(BossFolder:GetChildren()) do
+        if Object:IsA("Model")
+            and Object.Name ~= BossName
+            and not Found[Object.Name] then
+
+            Found[Object.Name] = true
+            table.insert(Names, Object.Name)
+        end
+    end
+
+    table.sort(Names)
+    return Names
+end
+
+local function EncontrarExtraBoss(Name)
+    local Boss = BossFolder:FindFirstChild(Name, true)
+
+    if Boss and Boss:IsA("Model") then
+        return Boss
+    end
+
+    return nil
+end
+
+-- VERIFICAR SE O BOSS ESTÁ ATIVADO
+
+local function BossEstaAtivo(Name)
+    return IndividualBossEnabled[Name] == true
+        or (
+            AutoBossSelected
+            and SelectedBossNames[Name] == true
+        )
+end
+
+local function ExisteBossAtivo()
+    if AutoBossSelected then
+        for Name, Selected in pairs(SelectedBossNames) do
+            if Selected then
+                return true
+            end
+        end
+    end
+
+    for _, Enabled in pairs(IndividualBossEnabled) do
+        if Enabled then
+            return true
+        end
+    end
+
+    return false
+end
+
+-- CONTROLE DE MOVIMENTAÇÃO
+
+local function FarmarExtraBoss(Boss)
+    local BossHumanoid = Boss:FindFirstChildOfClass("Humanoid")
+    local State = "ORBIT"
+
+    while BossEstaAtivo(Boss.Name)
+        and Boss.Parent
+        and Boss:IsDescendantOf(BossFolder)
+        and (not BossHumanoid or BossHumanoid.Health > 0) do
+
+        -- Não disputar movimento com Leviathor ou Auto Baú
+        if not LeviathorAtivo and not PausarLeviathorPorBau then
+
+            local Character = Player.Character
+            local Root = Character
+                and Character:FindFirstChild("HumanoidRootPart")
+
+            local Humanoid = Character
+                and Character:FindFirstChildOfClass("Humanoid")
+
+            local BossRoot = GetRoot(Boss)
+
+            if Root and Humanoid and Humanoid.Health > 0
+                and BossRoot then
+
+                local HealthPercent =
+                    Humanoid.Health / Humanoid.MaxHealth * 100
+
+                if HealthPercent <= SafeHealthPercent then
+                    State = "SAFE"
+                elseif HealthPercent >= ReturnHealthPercent then
+                    State = "ORBIT"
+                end
+
+                if State == "SAFE" then
+                    local Position = GetSafePosition()
+
+                    if Position then
+                        Mover(Root, CFrame.new(Position))
+                    end
+                else
+                    local DeltaTime = RunService.Heartbeat:Wait()
+
+                    ExtraBossOrbitAngle +=
+                        ExtraBossOrbitSpeed * DeltaTime
+
+                    local Center = BossRoot.Position
+
+                    local Position = Center + Vector3.new(
+                        math.cos(ExtraBossOrbitAngle)
+                            * ExtraBossOrbitRadius,
+                        ExtraBossOrbitHeight,
+                        math.sin(ExtraBossOrbitAngle)
+                            * ExtraBossOrbitRadius
+                    )
+
+                    Mover(
+                        Root,
+                        CFrame.lookAt(Position, Center)
+                    )
+                end
+            end
+        end
+
+        RunService.Heartbeat:Wait()
+    end
+
+    -- Se morreu, aguardar o modelo desaparecer realmente
+    if BossHumanoid and BossHumanoid.Health <= 0 then
+        while Boss.Parent
+            and Boss:IsDescendantOf(BossFolder) do
+
+            task.wait(0.25)
+        end
+    end
+
+    CurrentAutoBoss = nil
+end
+
+-- CONTROLADOR DA FILA
+
+local function StartAutoBoss()
+    if AutoBossRunning then
+        return
+    end
+
+    AutoBossRunning = true
+
+    task.spawn(function()
+        while ExisteBossAtivo() do
+
+            local Names = GetExtraBossNames()
+
+            for _, Name in ipairs(Names) do
+                if not ExisteBossAtivo() then
+                    break
+                end
+
+                if BossEstaAtivo(Name) then
+                    local Boss = EncontrarExtraBoss(Name)
+
+                    if Boss then
+                        CurrentAutoBoss = Boss
+                        FarmarExtraBoss(Boss)
+                    end
+                end
+            end
+
+            task.wait(0.5)
+        end
+
+        CurrentAutoBoss = nil
+        AutoBossRunning = false
+    end)
+end
+
+-- DROPDOWN DE SELEÇÃO MÚLTIPLA
+
+local BossDropdown = ChestTab:AddDropdown(
+    "ExtraBossSelector",
+    {
+        Title = "Selecione:",
+        Description = "Selecione um ou vários Bosses",
+        Values = GetExtraBossNames(),
+        Multi = true,
+        Default = {},
+
+        Callback = function(Value)
+            SelectedBossNames = {}
+
+            for Key, Item in pairs(Value) do
+                if type(Key) == "number" then
+                    SelectedBossNames[Item] = true
+                elseif Item then
+                    SelectedBossNames[Key] = true
+                end
+            end
+
+            if AutoBossSelected then
+                StartAutoBoss()
+            end
+        end
+    }
+)
+
+-- ATUALIZAR LISTA DE BOSSES
+
+ChestTab:AddButton({
+    Title = "Atualizar lista de Bosses",
+    Description = "Atualiza os modelos encontrados em Summons",
+
+    Callback = function()
+        BossDropdown:SetValues(GetExtraBossNames())
+    end
+})
+
+-- AUTO BOSS SELECIONADO
+
+ChestTab:AddToggle("AutoBossSelected", {
+    Title = "Auto Boss (Selecionado)",
+    Description = "Percorre os Bosses selecionados em sequência",
+    Default = false,
+
+    Callback = function(Value)
+        AutoBossSelected = Value
+
+        if Value then
+            StartAutoBoss()
+        end
+    end
+})
+
+-- TOGGLE KRAMPUS
+
+ChestTab:AddToggle("AutoKrampus", {
+    Title = "Krampus [Boss]",
+    Default = false,
+
+    Callback = function(Value)
+        IndividualBossEnabled["Krampus [Boss]"] = Value
+
+        if Value then
+            StartAutoBoss()
+        end
+    end
+})
+
+-- TOGGLE STONE MONKEY
+
+ChestTab:AddToggle("AutoStoneMonkey", {
+    Title = "Stone Monkey [Boss]",
+    Default = false,
+
+    Callback = function(Value)
+        IndividualBossEnabled["Stone Monkey [Boss]"] = Value
+
+        if Value then
+            StartAutoBoss()
+        end
+    end
+})
+
+-- TOGGLE SEA-PINNING PILLAR
+
+ChestTab:AddToggle("AutoSeaPinningPillar", {
+    Title = "Sea-Pinning Pillar",
+    Default = false,
+
+    Callback = function(Value)
+        IndividualBossEnabled["Sea-Pinning Pillar"] = Value
+
+        if Value then
+            StartAutoBoss()
+        end
+    end
+})
+
 -- SELETOR DE TOOLS + AUTO EQUIPAR
 
 local SelectedTool = nil
