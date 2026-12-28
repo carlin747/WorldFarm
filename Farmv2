@@ -199,7 +199,6 @@ local OrbitSpeed = 1.5
 --==================================================
 -- VOTAÇÃO
 --==================================================
-
 local function EnviarDungeonVote(...)
     local Folder = DungeonServices.ReplicatedStorage:FindFirstChild("Dungeon")
     local Vote = Folder and Folder:FindFirstChild("Vote")
@@ -208,8 +207,10 @@ local function EnviarDungeonVote(...)
         return false
     end
 
+    local Args = table.pack(...)
+
     local Success = pcall(function()
-        Vote:FireServer(...)
+        Vote:FireServer(table.unpack(Args, 1, Args.n))
     end)
 
     return Success
