@@ -519,12 +519,7 @@ task.spawn(function()
         task.wait(1)
     end
 end)
-
-Window:SelectTab(1)
-
--- ícone flutuante
-do
-    local UIS = game:GetService("UserInputService")
+local UIS = game:GetService("UserInputService")
 
     local Botao = Instance.new("ImageButton")
     Botao.Name = "OpenInterface"
@@ -573,4 +568,8 @@ do
             task.wait(0.1)
         end
     end)
+
 end
+
+Window:SelectTab(1)
+    
