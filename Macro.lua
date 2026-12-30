@@ -521,3 +521,56 @@ task.spawn(function()
 end)
 
 Window:SelectTab(1)
+
+-- ícone flutuante
+do
+    local UIS = game:GetService("UserInputService")
+
+    local Botao = Instance.new("ImageButton")
+    Botao.Name = "OpenInterface"
+    Botao.Size = UDim2.fromOffset(55, 55)
+    Botao.Position = UDim2.new(0, 20, 0.5, -27)
+    Botao.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    Botao.BorderSizePixel = 0
+    Botao.Image = "rbxthumb://type=Asset&id=110130741609463&w=420&h=420"
+    Botao.ScaleType = Enum.ScaleType.Fit
+    Botao.Visible = false
+    Botao.ZIndex = 10000
+    Botao.Parent = Fluent.GUI
+    Instance.new("UICorner", Botao).CornerRadius = UDim.new(0, 12)
+
+    local Borda = Instance.new("UIStroke", Botao)
+    Borda.Color = Color3.fromRGB(255, 255, 255)
+    Borda.Thickness = 2
+
+    local Arrasto, Inicio, Origem = nil, nil, nil
+
+    Botao.InputBegan:Connect(function(Input)
+        if Input.UserInputType == Enum.UserInputType.MouseButton1
+            or Input.UserInputType == Enum.UserInputType.Touch then
+            Arrasto, Inicio, Origem = Input, Input.Position, Botao.Position
+            Input.Changed:Connect(function()
+                if Input.UserInputState == Enum.UserInputState.End then Arrasto = nil end
+            end)
+        end
+    end)
+
+    UIS.InputChanged:Connect(function(Input)
+        if Arrasto and (Input == Arrasto or Input.UserInputType == Enum.UserInputType.MouseMovement) then
+            local D = Input.Position - Inicio
+            Botao.Position = UDim2.new(Origem.X.Scale, Origem.X.Offset + D.X,
+                Origem.Y.Scale, Origem.Y.Offset + D.Y)
+        end
+    end)
+
+    Botao.Activated:Connect(function()
+        if Window.Minimized then Window:Minimize() end
+    end)
+
+    task.spawn(function()
+        while not Fluent.Unloaded do
+            Botao.Visible = Window.Minimized
+            task.wait(0.1)
+        end
+    end)
+end
