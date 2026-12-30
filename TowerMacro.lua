@@ -158,6 +158,9 @@ local function MesmoMapa(Salvo, Atual)
 end
 
 local function Gravar()
+    if not EsperarDados(15) then
+        Aviso("Dados do mapa ainda não carregaram")
+    end
     MapaGravado = MapaAtual()
     local Lista, Antes, Inicio, UltimoSlot = {}, {}, os.clock(), nil
     for _, U in ipairs(Unidades()) do Antes[U.Entity] = U end
@@ -262,12 +265,13 @@ local function Tocar()
         -- roda uma partida e desliga quando ela acabar
         do
             while Ativa() and Acabou() do task.wait(1) end
+            if not EsperarDados(30) then
+                Tocando = false
+                DesligarMacro()
+                return Aviso("Dados do jogo não carregaram. Tente de novo")
+            end
             -- escolhe o macro gravado no mapa em que o jogador está
             local Mapa, Mapas = MapaAtual(), Config.Mapas or {}
-            -- diagnóstico: aparece no console (F9)
-            warn("[Macro] estado: " .. Estado() .. " | macro: " .. tostring(Config.Atual)
-                .. " | mapa do macro: " .. tostring(Mapas[Config.Atual]))
-            for K, V in pairs(Resumo()) do print("[Macro]", K, tostring(V)) end
             if Mapa and not MesmoMapa(Mapas[Config.Atual], Mapa) then
                 local Achou = nil
                 for _, Nome in ipairs(Config.Macros) do
@@ -285,18 +289,17 @@ local function Tocar()
                 end
             end
             if Ativa() then VotarInicio() end
-            local Inicio = os.clock()
 
             for _, Passo in ipairs(Lista) do
-                while Ativa() and not Acabou() and os.clock() - Inicio < Passo.T do task.wait(0.2) end
-                local Limite = os.clock() + 90
+                local PosPasso = Vector3.new(Passo.P[1], Passo.P[2], Passo.P[3])
+                local Limite = os.clock() + 300
                 while Ativa() and not Acabou() do
                     local Ok, Feito = pcall(Executar, Passo)
                     if Ok and Feito then break end
                     -- upgrade espera o dinheiro; só desiste se a unidade não existir mais
-                    local Esperar = Passo.A == "upgrade" and Perto(Vector3.new(Passo.P[1], Passo.P[2], Passo.P[3]))
+                    local Esperar = Passo.A == "upgrade" and Perto(PosPasso)
                     if not Esperar and os.clock() > Limite then break end
-                    task.wait(1)
+                    task.wait(0.3)
                 end
                 if not Ativa() or Acabou() then break end
             end
@@ -311,7 +314,6 @@ local function Tocar()
         end
     end)
 end
-
 ---------------------------------------------------------------- webhook e compartilhamento
 
 local Pedir = request or http_request or (syn and syn.request)
@@ -362,14 +364,10 @@ local function MontarIcones()
         end
     end
 end
-
 local function FotoItem(Nome)
     if not Icones then MontarIcones() end
     local Id = Icones[Chave(Nome)]
-    if not Id then
-        warn("[Webhook] sem foto para o item: " .. tostring(Nome))
-        return nil
-    end
+    if not Id then return nil end
     local Url = nil
     pcall(function()
         local D = HttpService:JSONDecode(game:HttpGet(
@@ -378,7 +376,6 @@ local function FotoItem(Nome)
     end)
     return Url
 end
-
 local function NivelJogador()
     for _, Campo in ipairs({ "Level", "PlayerLevel", "level" }) do
         local V
@@ -513,8 +510,6 @@ local function Saldo(...)
             if Partes[#Partes] == Procurado then return Milhar(Valor) end
         end
     end
-    warn("[Webhook] saldo não encontrado. Campos do save:")
-    for Caminho, Valor in pairs(Todos) do print("[Save]", Caminho, Valor) end
     return "não encontrado"
 end
 
@@ -694,7 +689,7 @@ Meus:AddToggle("Gravar", {
         if #Passos == 0 then return Aviso("Nenhuma ação detectada") end
         SalvarMacro(Nome, Passos)
         Config.Mapas = Config.Mapas or {}
-        Config.Mapas[Nome] = MapaGravado
+        Config.Mapas[Nome] = MapaAtual() or MapaGravado
         Salvar()
     end
 })
