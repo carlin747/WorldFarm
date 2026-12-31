@@ -1507,7 +1507,7 @@ Discord:AddInput("URL", {
 })
 Discord:AddInput("TokenGist", {
     Title = "Discord", Default = Config.TokenGist or "", Finished = true,
-    Placeholder = "",
+    Placeholder = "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",
     Callback = function(V)
         V = V:match("^%s*(.-)%s*$")
         -- só aceita token do GitHub, para nunca mandar outro token para lá
