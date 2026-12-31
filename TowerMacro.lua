@@ -4,7 +4,7 @@ if not game:IsLoaded() then game.Loaded:Wait() end
 local Genv = (getgenv and getgenv()) or _G
 if Genv.TowerMacro and not Genv.TowerMacro.Unloaded then return end
 
-local Fluent = loadstring(game:HttpGet("https://raw.githubusercontent.com/carlin747/TemasUI/main/Temas.lua"))().Fluent({Icon = 110130741609463})
+local Fluent = loadstring(game:HttpGet("https://raw.githubusercontent.com/carlin747/TemasUI/main/Temas.lua"))().Fluent({Icon = 110130741609463, Home = false})
 Genv.TowerMacro = Fluent -- marca já aqui, para não abrir duas cópias
 
 local RS = game:GetService("ReplicatedStorage")
