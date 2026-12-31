@@ -71,6 +71,8 @@ end)
 
 -- a reprodução é uma sessão temporária: nunca restaurar ligada ao iniciar
 Config.Start = false
+Config.AutoDetectMacros = Config.AutoDetectMacros or {}
+Config.AutoDetectIniciar = false
 
 local function Salvar()
     pcall(function() writefile(ArquivoConfig, HttpService:JSONEncode(Config)) end)
@@ -439,6 +441,7 @@ local Passos, Gravando, Tocando = {}, false, false
 local GravacaoId, ToqueId = 0, 0
 local NomeNovo, ListaMacros = "", nil
 local MapaGravado = nil
+local ListaAutoDetect = nil
 
 ---------------------------------------------------------------- arquivos
 
@@ -449,18 +452,36 @@ local function LimparNome(Nome)
 end
 
 local function SalvarMacro(Nome, Lista)
-    local Ok = pcall(function() writefile(Arquivo(Nome), HttpService:JSONEncode(Lista)) end)
-    if not Ok then return Aviso("Seu executor não conseguiu salvar o arquivo") end
-    if not table.find(Config.Macros, Nome) then table.insert(Config.Macros, Nome) end
+    local Ok = pcall(function()
+        writefile(Arquivo(Nome), HttpService:JSONEncode(Lista))
+    end)
+
+    if not Ok then
+        return Aviso("Seu executor não conseguiu salvar o arquivo")
+    end
+
+    if not table.find(Config.Macros, Nome) then
+        table.insert(Config.Macros, Nome)
+    end
+
     Config.Atual = Nome
     Salvar()
+
     ListaMacros:SetValues(Config.Macros)
     ListaMacros:SetValue(Nome)
+
+    if ListaAutoDetect then
+        ListaAutoDetect:SetValues(Config.Macros)
+    end
+
     Aviso(Nome .. ": " .. #Lista .. " ações salvas")
 end
 
 local function CarregarMacro()
-    local Ok, Lista = pcall(function() return HttpService:JSONDecode(readfile(Arquivo(Config.Atual))) end)
+    local Ok, Lista = pcall(function()
+        return HttpService:JSONDecode(readfile(Arquivo(Config.Atual)))
+    end)
+
     return Ok and type(Lista) == "table" and Lista or {}
 end
 
@@ -478,7 +499,12 @@ end
 local function MapaAtual()
     local R = Resumo()
     if R.Map == nil then return nil end
-    return tostring(R.Map) .. "|" .. tostring(R.Mode)
+
+    return table.concat({
+        tostring(R.Map),
+        tostring(R.Mode),
+        tostring(R.Difficulty)
+    }, "|")
 end
 
 -- macros antigos guardaram só o nome do mapa: continuam valendo
@@ -641,47 +667,88 @@ local function Tocar()
             Lista = CarregarMacro()
             while Ativa() and Acabou() do task.wait(1) end
 
-            -- escolhe o macro gravado no mapa em que o jogador está
-            local Mapa, Mapas = MapaAtual(), Config.Mapas or {}
-            if Mapa and not MesmoMapa(Mapas[Config.Atual], Mapa) then
-                local Achou = nil
-                for _, Nome in ipairs(Config.Macros) do
-                    if MesmoMapa(Mapas[Nome], Mapa) then Achou = Nome break end
-                end
-                if Achou then
-                    ListaMacros:SetValue(Achou)
-                    Config.Atual = Achou
-                    Salvar()
-                    Lista = CarregarMacro()
-                    Aviso("Macro do mapa " .. Mapa .. ": " .. Achou)
-                elseif Mapas[Config.Atual] then
-                    Lista = {} -- pula esta partida, sem desligar
-                    Aviso("Nenhum macro gravado no mapa " .. Mapa)
-                end
+            -- AUTO DETECT MAP
+local Mapa, Mapas = MapaAtual(), Config.Mapas or {}
+
+if Config.AutoDetectIniciar then
+    local Achou = nil
+
+    if Mapa then
+        for _, Nome in ipairs(Config.AutoDetectMacros or {}) do
+            if Mapas[Nome] == Mapa then
+                Achou = Nome
+                break
             end
-            if Ativa() then VotarInicio() end
-
-            -- sem tempo gravado: cada ação é feita assim que o jogo aceitar, na ordem
-            for _, Passo in ipairs(Lista) do
-                -- desiste da ação só depois de 5 minutos, para não travar o macro
-                local Limite = os.clock() + 300
-                while Ativa() and not Acabou() do
-                    local Ok, Feito = pcall(Executar, Passo)
-                    if Ok and Feito then break end
-                    -- upgrade espera o dinheiro; só desiste se a unidade não existir mais
-                    local Esperar = Passo.A == "upgrade" and Perto(Vector3.new(Passo.P[1], Passo.P[2], Passo.P[3]))
-                    if not Esperar and os.clock() > Limite then break end
-                    task.wait(1)
-                end
-                if not Ativa() or Acabou() then break end
-            end
-
-            while Ativa() and not Acabou() do task.wait(1) end
-
-            if Ativa() then Aviso("A partida acabou") end
         end
-    end)
+    end
+
+    if Achou then
+        Config.Atual = Achou
+        ListaMacros:SetValue(Achou)
+        Salvar()
+        Lista = CarregarMacro()
+
+        Aviso("Macro detectado: " .. Achou)
+    else
+        Lista = {}
+        Aviso("Nenhum macro selecionado corresponde a este mapa")
+    end
+
+else
+    -- MODO MANUAL ORIGINAL
+    if Mapa and not MesmoMapa(Mapas[Config.Atual], Mapa) then
+        local Achou = nil
+
+        for _, Nome in ipairs(Config.Macros) do
+            if MesmoMapa(Mapas[Nome], Mapa) then
+                Achou = Nome
+                break
+            end
+        end
+
+        if Achou then
+            ListaMacros:SetValue(Achou)
+            Config.Atual = Achou
+            Salvar()
+            Lista = CarregarMacro()
+            Aviso("Macro do mapa " .. Mapa .. ": " .. Achou)
+
+        elseif Mapas[Config.Atual] then
+            Lista = {}
+            Aviso("Nenhum macro gravado no mapa " .. Mapa)
+        end
+    end
+ end
+-- Verifica se existe macro para executar
+if #Lista == 0 then
+    while Ativa() and not Acabou() do
+        task.wait(1)
+    end
+
+    continue
 end
+
+if Ativa() then
+    VotarInicio()
+end
+
+-- sem tempo gravado: cada ação é feita assim que o jogo aceitar, na ordem
+for _, Passo in ipairs(Lista) do
+    local Limite = os.clock() + 300
+
+    while Ativa() and not Acabou() do
+        local Ok, Feito = pcall(Executar, Passo)
+        if Ok and Feito then break end
+
+        local Esperar = Passo.A == "upgrade"
+            and Perto(Vector3.new(Passo.P[1], Passo.P[2], Passo.P[3]))
+
+        if not Esperar and os.clock() > Limite then break end
+        task.wait(1)
+    end
+
+    if not Ativa() or Acabou() then break end
+                end
 
 ---------------------------------------------------------------- compartilhar e importar
 
@@ -806,10 +873,72 @@ Meus:AddButton({
     Title = "Enviar ao Discord", Description = "Coloque primeiro a sua webhook",
     Callback = EnviarMacro
 })
+-- AUTO DETECT MAP
+local Detectar = Meus:AddSection("Auto Detect Map")
+
+ListaAutoDetect = Detectar:AddDropdown("AutoDetectMacros", {
+    Title = "Selecionar macros salvos",
+    Values = Config.Macros,
+    Default = Config.AutoDetectMacros,
+    Multi = true,
+    Save = false,
+    MaxHeight = 180,
+
+    Callback = function(Escolhidos)
+        local Lista = {}
+
+        for Nome, Marcado in pairs(Escolhidos or {}) do
+            if Marcado then
+                table.insert(Lista, Nome)
+            end
+        end
+
+        table.sort(Lista)
+        Config.AutoDetectMacros = Lista
+        Salvar()
+    end
+})
+
+local ToggleDetectar
+
+ToggleDetectar = Detectar:AddToggle("AutoDetectIniciar", {
+    Title = "Iniciar",
+    Default = false,
+    Save = false,
+
+    Callback = function(V)
+        if V and Gravando then
+            Aviso("Pare a gravação antes de iniciar")
+            return
+        end
+
+        if V and #Config.AutoDetectMacros == 0 then
+            Aviso("Selecione pelo menos um macro")
+            return
+        end
+
+        Config.AutoDetectIniciar = V
+        Salvar()
+
+        local ToggleMacro = Fluent.Options.Start
+
+        if V then
+            if ToggleMacro then
+                ToggleMacro:SetValue(true)
+            end
+            Aviso("Auto Detect Map iniciado")
+        else
+            if ToggleMacro then
+                ToggleMacro:SetValue(false)
+            end
+            Aviso("Auto Detect Map desativado")
+        end
+    end
+})
 
 -- autoload do macro: liga sozinho na partida (no lobby não)
 task.defer(function()
-    if Fluent.Unloaded or (Lugar and NoLobby()) then return end
+    if Fluent.Unloaded or (Lugar and NoLobby()) or Config.AutoDetectIniciar then return end
 
     local Nome = Config.Atual
     if type(Nome) ~= "string" or Nome == "" then
