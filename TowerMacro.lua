@@ -25,7 +25,11 @@ local Genv = (getgenv and getgenv()) or _G
 if Genv.TowerMacro and not Genv.TowerMacro.Unloaded then return end
 
 local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/carlin747/TemasUI/main/Temas.lua"))()
-local Fluent = Library.Fluent({ Icon = 110130741609463, Home = false }) -- Home = false: sem idioma
+local Fluent = Library.Fluent({
+    Icon = 110130741609463,
+    Home = false,
+    Tabs = false
+})
 Genv.TowerMacro = Fluent -- marca já aqui, para não abrir duas cópias
 
 local RS = game:GetService("ReplicatedStorage")
