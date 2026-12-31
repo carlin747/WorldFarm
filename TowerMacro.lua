@@ -1507,7 +1507,7 @@ Discord:AddInput("URL", {
 })
 Discord:AddInput("TokenGist", {
     Title = "Token do GitHub (Gist)", Default = Config.TokenGist or "", Finished = true,
-    Placeholder = "Coloque Aqui",
+    Placeholder = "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",
     Callback = function(V) Config.TokenGist = V:match("^%s*(.-)%s*$"); Salvar() end
 })
 Opcao(Discord, "Avisar", "Ativar webhook")
